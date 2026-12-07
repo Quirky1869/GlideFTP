@@ -98,22 +98,24 @@ function stopCurrent() {
   }
 }
 
-// Plays at the Audio element's default volume (1.0) - actual loudness is
-// left entirely to the OS/app volume mixer, there is no in-app volume knob.
+// volumePct (0-100, setting notificationVolume, v1.8.1) is a share of the
+// system / app mixer level: an Audio element can't play louder than 1.0.
 // Playback stops after MAX_SOUND_SECONDS (fading out over the last FADE_MS).
-export async function playNotificationSound(id) {
+export async function playNotificationSound(id, volumePct = 100) {
   const sound = await resolveSound(id);
+  const vol = Math.min(1, Math.max(0, (Number(volumePct) || 0) / 100));
+  if (vol === 0) { stopCurrent(); return; }
   try {
     stopCurrent();
     const audio = getAudio(sound);
-    audio.volume = 1;
+    audio.volume = vol;
     audio.currentTime = 0;
     playing = audio;
     audio.play().catch(err => console.error('[GlideFTP] notification sound failed to play:', err));
     const fadeStart = MAX_SOUND_SECONDS * 1000 - FADE_MS;
     const steps = 8;
     for (let i = 1; i <= steps; i++) {
-      stopTimers.push(setTimeout(() => { audio.volume = Math.max(0, 1 - i / steps); }, fadeStart + (FADE_MS * i) / steps));
+      stopTimers.push(setTimeout(() => { audio.volume = Math.max(0, vol * (1 - i / steps)); }, fadeStart + (FADE_MS * i) / steps));
     }
     stopTimers.push(setTimeout(stopCurrent, MAX_SOUND_SECONDS * 1000));
   } catch (e) {

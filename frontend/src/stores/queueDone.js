@@ -36,7 +36,7 @@ let bubbleTimer = null;
 export function queueFinished(stats) {
   const s = get(settings) || {};
   const once = get(queueDoneOnce);
-  if (s.notificationSoundEnabled || once.sound) playNotificationSound(s.notificationSound);
+  if (s.notificationSoundEnabled || once.sound) playNotificationSound(s.notificationSound, s.notificationMuted ? 0 : (s.notificationVolume ?? 100));
   if (s.queueDoneBubble || once.bubble) showBubble(stats);
   queueDoneOnce.set({ bubble: false, sound: false });
 

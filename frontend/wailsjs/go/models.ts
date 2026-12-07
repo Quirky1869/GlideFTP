@@ -325,6 +325,8 @@ export namespace settings {
 	    doubleClickNavigateUp: boolean;
 	    notificationSoundEnabled: boolean;
 	    notificationSound: string;
+	    notificationVolume: number;
+	    notificationMuted: boolean;
 	    queueDoneBubble: boolean;
 	    queueDoneCommand: string;
 	    customSoundName: string;
@@ -368,6 +370,8 @@ export namespace settings {
 	        this.doubleClickNavigateUp = source["doubleClickNavigateUp"];
 	        this.notificationSoundEnabled = source["notificationSoundEnabled"];
 	        this.notificationSound = source["notificationSound"];
+	        this.notificationVolume = source["notificationVolume"];
+	        this.notificationMuted = source["notificationMuted"];
 	        this.queueDoneBubble = source["queueDoneBubble"];
 	        this.queueDoneCommand = source["queueDoneCommand"];
 	        this.customSoundName = source["customSoundName"];

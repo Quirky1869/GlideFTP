@@ -50,7 +50,7 @@
 
   const isTyping = () => {
     const el = document.activeElement;
-    return !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type !== 'checkbox'));
+    return !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && el.type !== 'checkbox' && el.type !== 'range'));
   };
 
   $: if (formReady) scheduleSave(form);
@@ -197,7 +197,7 @@
       setCustomSoundUrl(file.dataUrl);
       form = { ...form, notificationSound: CUSTOM_SOUND_ID, customSoundName: name };
       await save();
-      playNotificationSound(CUSTOM_SOUND_ID);
+      playNotificationSound(CUSTOM_SOUND_ID, soundVolume());
       const long = isFinite(duration) && duration > MAX_SOUND_SECONDS;
       notify($t(long ? 'customSoundLoadedLong' : 'customSoundLoaded').replace('{name}', name).replace('{n}', MAX_SOUND_SECONDS));
     } catch (e) {
@@ -248,6 +248,8 @@
     doubleClickNavigateUp: false,
     notificationSoundEnabled: false,
     notificationSound: 'chime',
+    notificationVolume: 100,
+    notificationMuted: false,
     customSoundName: '',
     queueDoneBubble: false,
     searchIndexEnabled: false,
@@ -351,8 +353,61 @@
     requestAnimationFrame(() => node.focus());
   }
 
+  // v1.8.1 - click the "N %" of the volume slider to type a value (0-100).
+  let editingVolume = false;
+  let volumeInput = '';
+  let volumeCancelled = false;
+
+  function startVolumeEdit() {
+    volumeInput = String(form.notificationVolume);
+    volumeCancelled = false;
+    editingVolume = true;
+  }
+
+  function focusSelect(node) {
+    requestAnimationFrame(() => { node.focus(); node.select(); });
+  }
+
+  function commitVolume() {
+    if (!editingVolume) return;
+    editingVolume = false;
+    if (volumeCancelled) return;
+    const n = parseInt(String(volumeInput).replace(/[^\d-]/g, ''), 10);
+    if (!Number.isFinite(n)) return; // empty / not a number: keep the old value
+    const v = Math.min(100, Math.max(0, n));
+    if (v === form.notificationVolume) return;
+    form.notificationVolume = v;
+    onVolumeChange();
+  }
+
+  function volumeKeydown(e) {
+    if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); volumeCancelled = true; e.currentTarget.blur(); }
+  }
+
+  // Volume actually used (0 while muted): every preview goes through it.
+  const soundVolume = () => (form.notificationMuted ? 0 : form.notificationVolume);
+
+  // v1.8.1 - speaker icon of the volume row: mute / unmute (volume kept).
+  // At 0 % and not muted, the click brings the volume back to the default.
+  function toggleMute() {
+    if (!form.notificationMuted && form.notificationVolume === 0) {
+      form = { ...form, notificationVolume: DEFAULTS.notificationVolume };
+    } else {
+      form = { ...form, notificationMuted: !form.notificationMuted };
+    }
+    if (!form.notificationMuted) playNotificationSound(form.notificationSound, soundVolume());
+  }
+
+  // Moving the slider or typing a value while muted unmutes.
+  function onVolumeChange() {
+    if (form.notificationMuted) form = { ...form, notificationMuted: false };
+    playNotificationSound(form.notificationSound, soundVolume());
+  }
+
   function resetSetting(key) {
     if (key in DEFAULTS) form = { ...form, [key]: DEFAULTS[key] };
+    if (key === 'notificationVolume') form = { ...form, notificationMuted: false };
     if (key === 'dateFormat') syncDateAdvanced();
   }
 
@@ -497,7 +552,7 @@
                 type="button"
                 class="sound-test-btn"
                 title={$t('testSound')}
-                on:click={() => playNotificationSound(form.notificationSound)}
+                on:click={() => playNotificationSound(form.notificationSound, soundVolume())}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
@@ -527,6 +582,52 @@
                 >
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
                 </button>
+              {/if}
+            </div>
+          </div>
+          <div class="setting-row">
+            <label on:click|self|preventDefault>{$t('notificationVolume')} <button type="button" class="help-btn hint-btn" aria-label={$t('notificationVolumeHint')} on:mouseenter={(e) => openHint(e, 'notificationVolumeHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'notificationVolumeHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.notificationVolume === DEFAULTS.notificationVolume && !form.notificationMuted} on:click|stopPropagation={() => resetSetting('notificationVolume')} title={$t('resetToDefault')}>↺</button></label>
+            <div class="volume-row">
+              <button
+                type="button"
+                class="volume-mute-btn"
+                class:muted={form.notificationMuted || form.notificationVolume === 0}
+                on:click={toggleMute}
+                title={$t(form.notificationMuted ? 'volumeUnmute' : 'volumeMute')}
+                aria-label={$t(form.notificationMuted ? 'volumeUnmute' : 'volumeMute')}
+                aria-pressed={form.notificationMuted}
+              >
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>{#if form.notificationMuted || form.notificationVolume === 0}<line x1="16" y1="9" x2="22" y2="15"/><line x1="22" y1="9" x2="16" y2="15"/>{:else}<path d="M15.54 8.46a5 5 0 0 1 0 7.07"/>{/if}</svg>
+              </button>
+              <!-- releasing the slider (or an arrow key) plays the sound at the new volume -->
+              <input
+                type="range"
+                class="volume-slider"
+                min="0"
+                max="100"
+                step="1"
+                bind:value={form.notificationVolume}
+                class:muted={form.notificationMuted}
+                on:change={onVolumeChange}
+                style="--pct: {form.notificationVolume}%"
+                aria-label={$t('notificationVolume')}
+              />
+              {#if editingVolume}
+                <span class="volume-value editing">
+                  <input
+                    type="text"
+                    inputmode="numeric"
+                    maxlength="3"
+                    class="volume-input"
+                    bind:value={volumeInput}
+                    use:focusSelect
+                    on:keydown={volumeKeydown}
+                    on:blur={commitVolume}
+                    aria-label={$t('notificationVolume')}
+                  />%
+                </span>
+              {:else}
+                <button type="button" class="volume-value" on:click={startVolumeEdit} title={$t('volumeTypeValue')}>{form.notificationVolume} %</button>
               {/if}
             </div>
           </div>
@@ -1225,6 +1326,80 @@ input:focus { border-color: var(--accent); }
 
 /* ── Notification sound row ── */
 .sound-row { display: flex; align-items: center; gap: 8px; }
+
+/* v1.8.1 - notification volume slider (accent fill up to the thumb) */
+.volume-row { display: flex; align-items: center; gap: 10px; }
+.volume-mute-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  padding: 0;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 50%;
+  color: var(--accent);
+  cursor: pointer;
+}
+.volume-mute-btn svg { width: 16px; height: 16px; }
+.volume-mute-btn:hover { background: var(--bg-hover); border-color: var(--border); }
+.volume-mute-btn.muted { color: var(--danger); }
+.volume-mute-btn.muted:hover { border-color: var(--danger); }
+.volume-slider.muted { opacity: 0.45; }
+.volume-slider {
+  width: 160px;
+  -webkit-appearance: none;
+  appearance: none;
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--accent) var(--pct), var(--border) var(--pct));
+  outline: none;
+  cursor: pointer;
+}
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent);
+  box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+  cursor: pointer;
+}
+.volume-slider::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #fff;
+  border: 2px solid var(--accent);
+  cursor: pointer;
+}
+.volume-slider:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 3px var(--accent-subtle); }
+.volume-value {
+  width: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 3px;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  padding: 3px 6px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  cursor: text;
+}
+button.volume-value:hover { border-color: var(--border); background: var(--bg-input); color: var(--text-primary); }
+.volume-value.editing { padding: 0; border: none; cursor: default; color: var(--text-secondary); }
+.volume-value input.volume-input {
+  width: 40px;
+  padding: 3px 5px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
 
 .sound-row select {
   background: var(--bg-input);

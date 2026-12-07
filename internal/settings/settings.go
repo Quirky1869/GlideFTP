@@ -32,6 +32,10 @@ type Settings struct {
 	DoubleClickNavigateUp          bool   `json:"doubleClickNavigateUp"`
 	NotificationSoundEnabled       bool   `json:"notificationSoundEnabled"`
 	NotificationSound              string `json:"notificationSound"`
+	// Notification sound volume in percent (0-100) of the system volume (v1.8.1)
+	NotificationVolume int `json:"notificationVolume"`
+	// Speaker button next to the volume slider: no sound, volume kept (v1.8.1)
+	NotificationMuted bool `json:"notificationMuted"`
 	// In-app bubble (bottom right) when the whole transfer queue is finished.
 	QueueDoneBubble bool `json:"queueDoneBubble"`
 	// Last command line chosen for "Run a command" after the queue (pre-filled
@@ -91,6 +95,7 @@ func Default() *Settings {
 		DoubleClickNavigateUp:          false,
 		NotificationSoundEnabled:       false,
 		NotificationSound:              "chime",
+		NotificationVolume:             100,
 		SearchIndexEnabled:             false,
 		SearchIndexAsked:               false,
 		CheckUpdates:                   true,
@@ -127,6 +132,9 @@ func Load() (*Settings, error) {
 	// 22 is SFTP's port, never an FTP default (the frontend skips it too).
 	if s.DefaultPort < 1 || s.DefaultPort > 65535 || s.DefaultPort == 22 {
 		s.DefaultPort = Default().DefaultPort
+	}
+	if s.NotificationVolume < 0 || s.NotificationVolume > 100 {
+		s.NotificationVolume = Default().NotificationVolume
 	}
 	if s.AccentGradientAngle < 0 || s.AccentGradientAngle > 360 {
 		s.AccentGradientAngle = Default().AccentGradientAngle

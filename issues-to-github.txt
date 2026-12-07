@@ -674,6 +674,12 @@ window size, search index "Enable") now call save(). App.svelte
 handleSettingsSaved: re-lists both panels only when showHiddenFiles
 changed (it ran a remote LIST after every save before). Flashbang dialog:
 themed popup, trapFocus, its Escape cancels without closing Settings.
+The speaker icon left of the slider is a mute button (setting
+notificationMuted, default false): muted = red crossed speaker, dimmed
+slider, no sound at all (queue end and previews), the volume is kept and
+comes back on unmute. At 0 % (not muted) the icon is red too and a click
+brings the volume back to 100 %. Moving the slider or typing a value
+unmutes, the reset button resets both.
 i18n EN + FR.
 
 ---
@@ -1082,5 +1088,67 @@ SettingsPanel.svelte: "?" hint defaultPortHint (EN + FR), stepper skips 22
 (stepFtpPort), a typed 22 / invalid value is saved as 21.
 internal/settings/settings.go Load(): DefaultPort out of range or 22 -> 21.
 SFTP keeps 22 (no setting); saved sites keep their own port.
+
+---
+
+#153
+Title: [Feature] Release notes window: "View on GitHub" button
+Labels: enhancement, ui
+Version fixed: v1.8.1
+Description:
+The release notes window (Settings > Updates, the version badge of the
+Settings footer, the update banner) only showed the notes. There was no way
+to go from there to the release page on GitHub, with its download files,
+except through the update banner when a new version is out.
+
+Solution (closing comment):
+Added in v1.8.1.
+
+ReleaseNotesModal.svelte: "View on GitHub" button at the top right of the
+header, left of the ✕, with an arrow icon pointing up-right (accent colour).
+Shown once the notes are loaded (hidden while loading and on error, e.g. a
+version not published yet, whose page would not exist). It opens
+https://github.com/Quirky1869/GlideFTP/releases/tag/v<version> through the
+existing OpenUpdateLink binding (stores/update.js openUpdateLink), which only
+accepts this project's releases/ links and opens the browser with a cleaned
+environment on Linux; an error is shown with notify(). Neutral button
+(--bg-button, 1px border), --accent-subtle-bg + accent border on hover.
+i18n: viewOnGitHub (EN + FR).
+
+---
+
+#154
+Title: [Feature] Volume of the notification sound
+Labels: enhancement, settings
+Version fixed: v1.8.1
+Description:
+The sound played when the transfer queue is finished always played at the
+full volume of the system (the Audio element's default 1.0), with no way to
+make it quieter than the other sounds of the computer except the OS mixer.
+
+Solution (closing comment):
+Added in v1.8.1.
+
+internal/settings/settings.go: NotificationVolume (json notificationVolume,
+percent, default 100), NotificationMuted (bool); Load() resets a value outside 0-100.
+utils/sound.js: playNotificationSound(id, volumePct = 100) sets
+audio.volume = volumePct / 100 and the 400 ms fade-out scales down from it;
+0 plays nothing. It is a share of the system / app mixer level: an Audio
+element cannot go above 1.0, the "?" says to raise the system volume if 100 %
+is not enough.
+stores/queueDone.js and SettingsPanel.svelte (speaker preview, preview after
+loading a custom sound) pass the setting.
+SettingsPanel.svelte: "Volume" row under "Notification sound" (only while the
+sound is on), speaker icon (crossed out at 0 %), accent-filled range slider
+(step 1) + "N %" value, "?" hint notificationVolumeHint, reset button.
+Releasing the slider (or an arrow key) plays the sound at the new volume.
+Clicking the "N %" turns it into a small text field (focused, value
+selected) to type an exact value: Enter or leaving the field applies it,
+clamped to 0-100 (non-numbers ignored) and plays the sound; Escape cancels
+without closing Settings.
+isTyping() no longer treats a range input as typing, so the value is saved
+right away instead of waiting for the slider to lose the focus.
+wailsjs/go/models.ts: field added. i18n: notificationVolume, *Hint, volumeTypeValue, volumeMute, volumeUnmute
+(EN + FR).
 
 ---

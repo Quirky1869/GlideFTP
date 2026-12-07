@@ -6,6 +6,20 @@
   import { releaseNotes, closeReleaseNotes } from '../stores/releaseNotes.js';
   import { notesForLocale, renderNotes } from '../utils/releaseNotes.js';
   import { trapFocus } from '../utils/focusTrap.js';
+  import { openUpdateLink } from '../stores/update.js';
+  import { notify } from '../stores/notify.js';
+
+  // v1.8.1 - "View on GitHub": the release page of the version shown
+  // (OpenUpdateLink only accepts this project's releases/ links).
+  const RELEASE_PAGE = 'https://github.com/Quirky1869/GlideFTP/releases/tag/v';
+
+  async function viewOnGitHub() {
+    try {
+      await openUpdateLink(RELEASE_PAGE + $releaseNotes.version);
+    } catch (e) {
+      notify(e?.message || String(e), 'error');
+    }
+  }
 
   $: html = $releaseNotes?.md ? renderNotes(notesForLocale($releaseNotes.md, $locale)) : '';
   $: errorText = !$releaseNotes?.error ? ''
@@ -19,6 +33,15 @@
     <div class="notes-box" use:trapFocus role="dialog" aria-label={$t('releaseNotes')}>
       <div class="notes-header">
         <h2>{$t('releaseNotesTitle').replace('{version}', $releaseNotes.version)}</h2>
+        {#if !$releaseNotes.loading && !errorText}
+          <button class="notes-github" on:click={viewOnGitHub} title={$t('viewOnGitHub')}>
+            {$t('viewOnGitHub')}
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+                 stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M7 17 17 7" /><path d="M8 7h9v9" />
+            </svg>
+          </button>
+        {/if}
         <button class="notes-x" on:click={closeReleaseNotes} title={$t('close')} aria-label={$t('close')}>✕</button>
       </div>
       <div class="notes-body">
@@ -68,6 +91,21 @@
     border-bottom: 1px solid var(--border);
   }
   .notes-header h2 { flex: 1; margin: 0; font-size: 17px; color: var(--text-primary); }
+  .notes-github {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: var(--bg-button);
+    color: var(--text-primary);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 12.5px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .notes-github svg { width: 14px; height: 14px; flex-shrink: 0; color: var(--accent); }
+  .notes-github:hover { background: var(--accent-subtle-bg); border-color: var(--accent); }
   .notes-x {
     background: none;
     border: none;
