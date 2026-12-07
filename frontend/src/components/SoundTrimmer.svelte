@@ -81,7 +81,10 @@
       ensureVisible();
     } else {
       // keep the section inside the (possibly shorter) real length
-      if (b > maxT10) setSel('end', maxT10);
+      if (b > maxT10) {
+        b = maxT10;
+        a = Math.min(a, Math.max(0, b - Math.min(MIN10, maxT10)));
+      }
       viewLen = Math.min(viewLen, duration);
       viewStart = clamp(viewStart, 0, Math.max(0, duration - viewLen));
     }
@@ -161,8 +164,9 @@
 
   // kind 'start' / 'end' moves one edge, 'move' moves the whole section
   // (v = its new start), 'len' sets its length (v) from the same start -
-  // the start moves back only when the end would pass the sound's end. An edge pushed past the 0.3 s minimum or the 5 s
-  // maximum drags the other edge along instead of getting stuck.
+  // the start moves back only when the end would pass the sound's end.
+  // An edge stops at the 0.3 s minimum / 5 s maximum: it never drags the
+  // other edge along (moving the section = dragging the section itself).
   function setSel(kind, v) {
     if (!maxT10) return;
     const min = Math.min(MIN10, maxT10);
@@ -176,13 +180,9 @@
       A = clamp(Math.round(v), 0, maxT10 - len);
       B = A + len;
     } else if (kind === 'start') {
-      A = clamp(Math.round(v), 0, maxT10 - min);
-      if (B - A < min) B = A + min;
-      if (B - A > MAX10) B = A + MAX10;
+      A = clamp(Math.round(v), Math.max(0, B - MAX10), B - min);
     } else {
-      B = clamp(Math.round(v), min, maxT10);
-      if (B - A < min) A = B - min;
-      if (B - A > MAX10) A = B - MAX10;
+      B = clamp(Math.round(v), A + min, Math.min(maxT10, A + MAX10));
     }
     if (A !== a || B !== b) {
       if (playing) stop();
@@ -586,7 +586,7 @@
         <div class="field">
           <span class="field-label">{$t('trimStart')}</span>
           <div class="num-input">
-            <button type="button" class="num-btn" on:click={() => stepField('start', -1)} disabled={a <= 0} aria-label="-0.1 s">−</button>
+            <button type="button" class="num-btn" on:click={() => stepField('start', -1)} disabled={a <= Math.max(0, b - MAX10)} aria-label="-0.1 s">−</button>
             <input
               type="text"
               inputmode="decimal"
@@ -596,13 +596,13 @@
               on:keydown={(e) => fieldKeydown(e, 'start')}
               aria-label={$t('trimStart')}
             />
-            <button type="button" class="num-btn" on:click={() => stepField('start', 1)} disabled={a >= maxT10 - Math.min(MIN10, maxT10)} aria-label="+0.1 s">+</button>
+            <button type="button" class="num-btn" on:click={() => stepField('start', 1)} disabled={a >= b - Math.min(MIN10, maxT10)} aria-label="+0.1 s">+</button>
           </div>
         </div>
         <div class="field">
           <span class="field-label">{$t('trimEnd')}</span>
           <div class="num-input">
-            <button type="button" class="num-btn" on:click={() => stepField('end', -1)} disabled={b <= Math.min(MIN10, maxT10)} aria-label="-0.1 s">−</button>
+            <button type="button" class="num-btn" on:click={() => stepField('end', -1)} disabled={b <= a + Math.min(MIN10, maxT10)} aria-label="-0.1 s">−</button>
             <input
               type="text"
               inputmode="decimal"
@@ -612,7 +612,7 @@
               on:keydown={(e) => fieldKeydown(e, 'end')}
               aria-label={$t('trimEnd')}
             />
-            <button type="button" class="num-btn" on:click={() => stepField('end', 1)} disabled={b >= maxT10} aria-label="+0.1 s">+</button>
+            <button type="button" class="num-btn" on:click={() => stepField('end', 1)} disabled={b >= Math.min(maxT10, a + MAX10)} aria-label="+0.1 s">+</button>
           </div>
         </div>
         <div class="field">

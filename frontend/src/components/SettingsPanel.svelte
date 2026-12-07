@@ -194,18 +194,14 @@
         notify($t('customSoundUnreadable'), 'error');
         return;
       }
-      const name = await InstallCustomSound(file.path);
-      setCustomSoundUrl(file.dataUrl);
-      // a new sound: the section chosen for the previous one no longer applies
-      form = { ...form, notificationSound: CUSTOM_SOUND_ID, customSoundName: name, customSoundStart: 0, customSoundEnd: 0 };
-      await save();
       if (isFinite(duration) && duration > MAX_SOUND_SECONDS) {
-        // too long: the trimmer opens to choose the section that is played
-        trimmer = { url: file.dataUrl, isNew: true };
+        // too long: the trimmer opens first, and the sound is only installed
+        // when its section is saved - Cancel leaves everything as it was
+        // (the previous custom sound included)
+        trimmer = { url: file.dataUrl, isNew: true, path: file.path, name: file.path.split(/[\\/]/).pop() };
         return;
       }
-      playNotificationSound(CUSTOM_SOUND_ID, soundVolume(), soundSegment());
-      notify($t('customSoundLoaded').replace('{name}', name));
+      await installSound(file, null);
     } catch (e) {
       notify(soundErrorText(e), 'error');
     } finally {
@@ -234,6 +230,23 @@
   // null | { url, isNew } - isNew: opened right after loading a long sound
   let trimmer = null;
 
+  // Copies the chosen file to the config dir, selects it and saves.
+  // segment: { start, end } from the trimmer, null = none (first seconds).
+  async function installSound(file, segment) {
+    const name = await InstallCustomSound(file.path);
+    setCustomSoundUrl(file.dataUrl);
+    form = {
+      ...form,
+      notificationSound: CUSTOM_SOUND_ID,
+      customSoundName: name,
+      customSoundStart: segment ? segment.start : 0,
+      customSoundEnd: segment ? segment.end : 0,
+    };
+    await save();
+    if (!segment) playNotificationSound(CUSTOM_SOUND_ID, soundVolume(), soundSegment());
+    notify($t('customSoundLoaded').replace('{name}', name));
+  }
+
   async function openTrimmer() {
     const url = await getCustomSoundUrl();
     if (!url) {
@@ -244,18 +257,23 @@
   }
 
   async function onTrimSave({ start, end }) {
-    const isNew = trimmer?.isNew;
+    const tr = trimmer;
     trimmer = null;
+    if (tr?.isNew) {
+      try {
+        await installSound({ path: tr.path, dataUrl: tr.url }, { start, end });
+      } catch (e) {
+        notify(soundErrorText(e), 'error');
+      }
+      return;
+    }
     form = { ...form, customSoundStart: start, customSoundEnd: end, notificationSound: CUSTOM_SOUND_ID };
     await save();
-    if (isNew) notify($t('customSoundLoaded').replace('{name}', form.customSoundName));
   }
 
+  // Cancel: nothing changes (a new long sound is not installed at all)
   function onTrimCancel() {
-    const isNew = trimmer?.isNew;
     trimmer = null;
-    // a long sound loaded without choosing: its first seconds will be played
-    if (isNew) notify($t('customSoundLoadedLong').replace('{name}', form.customSoundName).replace(/\{n\}/g, MAX_SOUND_SECONDS));
   }
 
   // "12,0 - 15,7 s" for the scissors button tooltip ('' = no section chosen)
@@ -1056,9 +1074,9 @@
 {#if trimmer}
   <SoundTrimmer
     url={trimmer.url}
-    name={form.customSoundName}
-    start={form.customSoundStart}
-    end={form.customSoundEnd}
+    name={trimmer.isNew ? trimmer.name : form.customSoundName}
+    start={trimmer.isNew ? 0 : form.customSoundStart}
+    end={trimmer.isNew ? 0 : form.customSoundEnd}
     volume={form.notificationVolume}
     onSave={onTrimSave}
     onCancel={onTrimCancel}

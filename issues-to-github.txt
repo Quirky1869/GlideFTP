@@ -1178,8 +1178,10 @@ New SoundTrimmer.svelte (modal over Settings, z-index 700):
   move it) + detail view (15 s by default, zoom buttons and Ctrl + wheel
   from 1 s to the whole sound, wheel scrolls).
 - Selection between two handles, draggable as a whole; clicking outside it
-  makes it start there. 0.3 s minimum, 5 s maximum: an edge pushed past a
-  limit drags the other one along instead of getting stuck. Positions are
+  makes it start there. 0.3 s minimum, 5 s maximum: a handle (or the Start /
+  End field) stops at the limit and never drags the other edge along (a
+  first version pushed it, which moved the whole selection); moving the
+  selection is done by dragging the selection itself. Positions are
   integer tenths of a second (no float drift).
 - Start / End / Length fields to the tenth (m:ss,d from 60 s, the length
   always in seconds), custom -/+ buttons (no native spinners), arrow keys,
@@ -1196,16 +1198,23 @@ New SoundTrimmer.svelte (modal over Settings, z-index 700):
 Settings: customSoundStart / customSoundEnd (seconds, end 0 = none = first
 5 s), reset when a sound is loaded or removed, invalid values reset in
 settings.Load(); the whole file is kept so the section can be changed.
-SettingsPanel.svelte: the trimmer opens on its own after loading a sound
-longer than 5 s (Cancel = message "its first 5 seconds will be played, the
-scissors let you choose another part"), and with a new scissors button
+SettingsPanel.svelte: the trimmer opens on its own after choosing a sound
+longer than 5 s, before the file is installed: Save installs it with the
+chosen section (installSound), Cancel changes nothing at all (the file is
+not installed, the previous custom sound and its section are kept - a
+first version installed it before opening the trimmer, so Cancel still
+loaded it). A sound of 5 s or less is installed right away as before. It
+also opens with a new scissors button
 next to the custom sound (accent colour when a section is chosen, tooltip
-with the section). "?" hint of the notification sound updated.
+with the section). "?" hint of the notification sound updated: scissors,
+and the full list of accepted formats (mp3, wav, ogg, oga, opus, flac, m4a,
+aac, webm, 10 MB) instead of "mp3, wav, ogg, flac, m4a...", plus a note
+that a file the system can't decode is reported when loading it.
 utils/sound.js: customSegment(settings), playNotificationSound(id, volume,
 segment) seeks to the section (waits for the metadata and the seek), plays
 its length with fadeMsFor() (at most a third of it), timers start once
 playback has really started; queueDone.js and every Settings preview pass
-the section. i18n: trim* keys, customSoundLoadedLong reworded (EN + FR).
+the section. i18n: trim* keys (EN + FR); customSoundLoadedLong removed (no longer used).
 
 ---
 

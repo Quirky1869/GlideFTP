@@ -52,11 +52,11 @@
 - **Encryption support** - None, TLS (implicit), FTPES (explicit)
 - **System trash on delete** - deleting a local file sends it to the OS trash (Linux: XDG Trash spec; Windows: Recycle Bin) rather than permanently deleting it
 - **Connection keepalive** - a NOOP/ping is sent every 60 seconds to prevent the server from dropping idle connections; unexpected disconnects trigger a notification and automatic UI update
-...
+...  
 
 ### Logical Architecture Diagram
 
-![](./_images/diagram.png)
+![](./_images/diagram.png)  
 
 ### Screenshots
 
@@ -158,13 +158,13 @@ chmod +x GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ./GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ```
 
-# Uninstall completely
+## Uninstall completely
 
 Removing the program leaves your settings, saved sites and passwords behind. To remove everything:
 
 > **Tip:** delete your saved sites in GlideFTP (Manage sites) **before** uninstalling: this also removes their passwords from the system keyring.
 
-## 1. Remove the program
+### 1. Remove the program
 
 | Installed with | Command / action |
 |---|---|
@@ -174,7 +174,7 @@ Removing the program leaves your settings, saved sites and passwords behind. To 
 | Linux binary / AppImage | delete the `GlideFTP` / `.AppImage` file |
 | Windows | delete the `.exe` file |
 
-## 2. Remove the data - Linux
+### 2. Remove the data - Linux
 
 | Path | Content |
 |---|---|
@@ -184,7 +184,7 @@ Removing the program leaves your settings, saved sites and passwords behind. To 
 | `/tmp/GlideFTP/` | temporary files (emptied automatically at each start and exit) |
 | System keyring | site passwords, service `GlideFTP` |
 
-`~/.config`, `~/.cache` and `~/.local/share` are the default values of `$XDG_CONFIG_HOME`, `$XDG_CACHE_HOME` and `$XDG_DATA_HOME`.
+`~/.config`, `~/.cache` and `~/.local/share` are the default values of `$XDG_CONFIG_HOME`, `$XDG_CACHE_HOME` and `$XDG_DATA_HOME`.  
 
 ```bash
 rm -rf ~/.config/GlideFTP ~/.cache/GlideFTP* ~/.cache/glideftp \
@@ -193,7 +193,7 @@ rm -rf ~/.config/GlideFTP ~/.cache/GlideFTP* ~/.cache/glideftp \
 secret-tool clear service GlideFTP
 ```
 
-## 3. Remove the data - Windows
+### 3. Remove the data - Windows
 
 | Path | Content |
 |---|---|
@@ -443,13 +443,13 @@ chmod +x GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ./GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ```
 
-# Désinstallation complète
+## Désinstallation complète
 
 Supprimer le programme laisse vos paramètres, sites enregistrés et mots de passe. Pour tout supprimer :
 
 > **Astuce :** supprimez vos sites enregistrés dans GlideFTP (Gérer les sites) **avant** de désinstaller : leurs mots de passe sont alors aussi retirés du trousseau système.
 
-## 1. Supprimer le programme
+### 1. Supprimer le programme
 
 | Installé avec | Commande / action |
 |---|---|
@@ -459,7 +459,7 @@ Supprimer le programme laisse vos paramètres, sites enregistrés et mots de pas
 | Binaire Linux / AppImage | supprimer le fichier `GlideFTP` / `.AppImage` |
 | Windows | supprimer le fichier `.exe` |
 
-## 2. Supprimer les données - Linux
+### 2. Supprimer les données - Linux
 
 | Chemin | Contenu |
 |---|---|
@@ -478,7 +478,7 @@ rm -rf ~/.config/GlideFTP ~/.cache/GlideFTP* ~/.cache/glideftp \
 secret-tool clear service GlideFTP
 ```
 
-## 3. Supprimer les données - Windows
+### 3. Supprimer les données - Windows
 
 | Chemin | Contenu |
 |---|---|
