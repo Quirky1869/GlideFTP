@@ -158,6 +158,58 @@ chmod +x GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ./GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ```
 
+# Uninstall completely
+
+Removing the program leaves your settings, saved sites and passwords behind. To remove everything:
+
+> **Tip:** delete your saved sites in GlideFTP (Manage sites) **before** uninstalling: this also removes their passwords from the system keyring.
+
+## 1. Remove the program
+
+| Installed with | Command / action |
+|---|---|
+| AUR | `sudo pacman -R glideftp-bin` |
+| `.deb` | `sudo apt remove glideftp` |
+| `.rpm` | `sudo dnf remove glideftp` |
+| Linux binary / AppImage | delete the `GlideFTP` / `.AppImage` file |
+| Windows | delete the `.exe` file |
+
+## 2. Remove the data - Linux
+
+| Path | Content |
+|---|---|
+| `~/.config/GlideFTP/` | settings, saved sites (without passwords), favourites, unfinished transfers, custom sound |
+| `~/.cache/GlideFTP/search-index/` | search index (if enabled) |
+| `~/.local/share/<name>/` and `~/.cache/<name>/` | interface data (column widths, recent colours...). `<name>` is the name of the executable: `glideftp` (AUR, .deb, .rpm), `GlideFTP` (Linux binary), `GlideFTP-Debian-x86_64-vX.Y.Z.AppImage` / `GlideFTP-Arch-x86_64-vX.Y.Z.AppImage` (one folder per AppImage version) |
+| `/tmp/GlideFTP/` | temporary files (emptied automatically at each start and exit) |
+| System keyring | site passwords, service `GlideFTP` |
+
+`~/.config`, `~/.cache` and `~/.local/share` are the default values of `$XDG_CONFIG_HOME`, `$XDG_CACHE_HOME` and `$XDG_DATA_HOME`.
+
+```bash
+rm -rf ~/.config/GlideFTP ~/.cache/GlideFTP* ~/.cache/glideftp \
+       ~/.local/share/GlideFTP* ~/.local/share/glideftp /tmp/GlideFTP
+# Passwords (package libsecret-tools / libsecret), or delete the "GlideFTP" entries in Seahorse / KWallet
+secret-tool clear service GlideFTP
+```
+
+## 3. Remove the data - Windows
+
+| Path | Content |
+|---|---|
+| `%APPDATA%\GlideFTP\` | settings, saved sites (without passwords), favourites, unfinished transfers, custom sound |
+| `%LOCALAPPDATA%\GlideFTP\search-index\` | search index (if enabled) |
+| `%APPDATA%\<name>.exe\` | interface data (WebView2). `<name>.exe` is the name of the executable, e.g. `GlideFTP-Windows-v1.8.0.exe` or `GlideFTP.exe` (one folder per executable name) |
+| `%TEMP%\GlideFTP\` | temporary files (emptied automatically at each start and exit) |
+| Credential Manager > Windows Credentials | site passwords, entries `GlideFTP:...` |
+
+In PowerShell:
+
+```powershell
+Remove-Item -Recurse -Force "$env:APPDATA\GlideFTP", "$env:APPDATA\GlideFTP*.exe", "$env:LOCALAPPDATA\GlideFTP", "$env:TEMP\GlideFTP" -ErrorAction SilentlyContinue
+cmdkey /list | Select-String -AllMatches 'GlideFTP:\S+' | ForEach-Object { $_.Matches.Value } | ForEach-Object { cmdkey /delete:$_ }
+```
+
 # Build from source
 
 ### Prerequisites
@@ -389,6 +441,58 @@ chmod +x GlideFTP-Debian-x86_64-v1.7.9.AppImage
 # Variante Arch
 chmod +x GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ./GlideFTP-Arch-x86_64-v1.7.9.AppImage
+```
+
+# Désinstallation complète
+
+Supprimer le programme laisse vos paramètres, sites enregistrés et mots de passe. Pour tout supprimer :
+
+> **Astuce :** supprimez vos sites enregistrés dans GlideFTP (Gérer les sites) **avant** de désinstaller : leurs mots de passe sont alors aussi retirés du trousseau système.
+
+## 1. Supprimer le programme
+
+| Installé avec | Commande / action |
+|---|---|
+| AUR | `sudo pacman -R glideftp-bin` |
+| `.deb` | `sudo apt remove glideftp` |
+| `.rpm` | `sudo dnf remove glideftp` |
+| Binaire Linux / AppImage | supprimer le fichier `GlideFTP` / `.AppImage` |
+| Windows | supprimer le fichier `.exe` |
+
+## 2. Supprimer les données - Linux
+
+| Chemin | Contenu |
+|---|---|
+| `~/.config/GlideFTP/` | paramètres, sites enregistrés (sans mots de passe), favoris, transferts non terminés, son personnalisé |
+| `~/.cache/GlideFTP/search-index/` | index de recherche (s'il est activé) |
+| `~/.local/share/<nom>/` et `~/.cache/<nom>/` | données de l'interface (largeur des colonnes, couleurs récentes...). `<nom>` est le nom de l'exécutable : `glideftp` (AUR, .deb, .rpm), `GlideFTP` (binaire Linux), `GlideFTP-Debian-x86_64-vX.Y.Z.AppImage` / `GlideFTP-Arch-x86_64-vX.Y.Z.AppImage` (un dossier par version d'AppImage) |
+| `/tmp/GlideFTP/` | fichiers temporaires (vidé automatiquement à chaque démarrage et fermeture) |
+| Trousseau système | mots de passe des sites, service `GlideFTP` |
+
+`~/.config`, `~/.cache` et `~/.local/share` sont les valeurs par défaut de `$XDG_CONFIG_HOME`, `$XDG_CACHE_HOME` et `$XDG_DATA_HOME`.
+
+```bash
+rm -rf ~/.config/GlideFTP ~/.cache/GlideFTP* ~/.cache/glideftp \
+       ~/.local/share/GlideFTP* ~/.local/share/glideftp /tmp/GlideFTP
+# Mots de passe (paquet libsecret-tools / libsecret), ou supprimer les entrées "GlideFTP" dans Seahorse / KWallet
+secret-tool clear service GlideFTP
+```
+
+## 3. Supprimer les données - Windows
+
+| Chemin | Contenu |
+|---|---|
+| `%APPDATA%\GlideFTP\` | paramètres, sites enregistrés (sans mots de passe), favoris, transferts non terminés, son personnalisé |
+| `%LOCALAPPDATA%\GlideFTP\search-index\` | index de recherche (s'il est activé) |
+| `%APPDATA%\<nom>.exe\` | données de l'interface (WebView2). `<nom>.exe` est le nom de l'exécutable, par ex. `GlideFTP-Windows-v1.8.0.exe` ou `GlideFTP.exe` (un dossier par nom d'exécutable) |
+| `%TEMP%\GlideFTP\` | fichiers temporaires (vidé automatiquement à chaque démarrage et fermeture) |
+| Gestionnaire d'identification > Informations d'identification Windows | mots de passe des sites, entrées `GlideFTP:...` |
+
+Dans PowerShell :
+
+```powershell
+Remove-Item -Recurse -Force "$env:APPDATA\GlideFTP", "$env:APPDATA\GlideFTP*.exe", "$env:LOCALAPPDATA\GlideFTP", "$env:TEMP\GlideFTP" -ErrorAction SilentlyContinue
+cmdkey /list | Select-String -AllMatches 'GlideFTP:\S+' | ForEach-Object { $_.Matches.Value } | ForEach-Object { cmdkey /delete:$_ }
 ```
 
 # Compiler depuis les sources
