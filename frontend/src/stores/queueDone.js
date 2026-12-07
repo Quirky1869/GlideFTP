@@ -4,7 +4,7 @@ import { ShutdownComputer, RunQueueDoneCommand, UnsentOpenedFileCount } from '..
 import { settings } from './settings.js';
 import { notify } from './notify.js';
 import { t } from '../i18n/index.js';
-import { playNotificationSound } from '../utils/sound.js';
+import { playNotificationSound, customSegment } from '../utils/sound.js';
 
 // What happens once the whole transfer queue is finished (right-click on the
 // queue, like FileZilla's "Action after queue completion"). Everything here
@@ -36,7 +36,7 @@ let bubbleTimer = null;
 export function queueFinished(stats) {
   const s = get(settings) || {};
   const once = get(queueDoneOnce);
-  if (s.notificationSoundEnabled || once.sound) playNotificationSound(s.notificationSound, s.notificationMuted ? 0 : (s.notificationVolume ?? 100));
+  if (s.notificationSoundEnabled || once.sound) playNotificationSound(s.notificationSound, s.notificationMuted ? 0 : (s.notificationVolume ?? 100), customSegment(s));
   if (s.queueDoneBubble || once.bubble) showBubble(stats);
   queueDoneOnce.set({ bubble: false, sound: false });
 

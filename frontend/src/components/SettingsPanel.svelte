@@ -7,8 +7,9 @@
   import SearchIndexModal from './SearchIndexModal.svelte';
   import { formatBytes } from '../stores/transfers.js';
   import ColorPicker from './ColorPicker.svelte';
+  import SoundTrimmer from './SoundTrimmer.svelte';
   import { trapFocus } from '../utils/focusTrap.js';
-  import { NOTIFICATION_SOUNDS, CUSTOM_SOUND_ID, MAX_SOUND_SECONDS, playNotificationSound, probeSound, setCustomSoundUrl } from '../utils/sound.js';
+  import { NOTIFICATION_SOUNDS, CUSTOM_SOUND_ID, MAX_SOUND_SECONDS, playNotificationSound, probeSound, setCustomSoundUrl, getCustomSoundUrl, customSegment } from '../utils/sound.js';
   import { notify } from '../stores/notify.js';
   import { checkForUpdateNow, previewUpdateBanner } from '../stores/update.js';
   import { WindowGetSize } from '../../wailsjs/runtime/runtime.js';
@@ -195,11 +196,16 @@
       }
       const name = await InstallCustomSound(file.path);
       setCustomSoundUrl(file.dataUrl);
-      form = { ...form, notificationSound: CUSTOM_SOUND_ID, customSoundName: name };
+      // a new sound: the section chosen for the previous one no longer applies
+      form = { ...form, notificationSound: CUSTOM_SOUND_ID, customSoundName: name, customSoundStart: 0, customSoundEnd: 0 };
       await save();
-      playNotificationSound(CUSTOM_SOUND_ID, soundVolume());
-      const long = isFinite(duration) && duration > MAX_SOUND_SECONDS;
-      notify($t(long ? 'customSoundLoadedLong' : 'customSoundLoaded').replace('{name}', name).replace('{n}', MAX_SOUND_SECONDS));
+      if (isFinite(duration) && duration > MAX_SOUND_SECONDS) {
+        // too long: the trimmer opens to choose the section that is played
+        trimmer = { url: file.dataUrl, isNew: true };
+        return;
+      }
+      playNotificationSound(CUSTOM_SOUND_ID, soundVolume(), soundSegment());
+      notify($t('customSoundLoaded').replace('{name}', name));
     } catch (e) {
       notify(soundErrorText(e), 'error');
     } finally {
@@ -214,12 +220,50 @@
       form = {
         ...form,
         customSoundName: '',
+        customSoundStart: 0,
+        customSoundEnd: 0,
         notificationSound: form.notificationSound === CUSTOM_SOUND_ID ? DEFAULTS.notificationSound : form.notificationSound,
       };
       await save();
     } catch (e) {
       notify(soundErrorText(e), 'error');
     }
+  }
+
+  // ── Sound trimmer (v1.8.1) ──
+  // null | { url, isNew } - isNew: opened right after loading a long sound
+  let trimmer = null;
+
+  async function openTrimmer() {
+    const url = await getCustomSoundUrl();
+    if (!url) {
+      notify($t('customSoundError'), 'error');
+      return;
+    }
+    trimmer = { url, isNew: false };
+  }
+
+  async function onTrimSave({ start, end }) {
+    const isNew = trimmer?.isNew;
+    trimmer = null;
+    form = { ...form, customSoundStart: start, customSoundEnd: end, notificationSound: CUSTOM_SOUND_ID };
+    await save();
+    if (isNew) notify($t('customSoundLoaded').replace('{name}', form.customSoundName));
+  }
+
+  function onTrimCancel() {
+    const isNew = trimmer?.isNew;
+    trimmer = null;
+    // a long sound loaded without choosing: its first seconds will be played
+    if (isNew) notify($t('customSoundLoadedLong').replace('{name}', form.customSoundName).replace(/\{n\}/g, MAX_SOUND_SECONDS));
+  }
+
+  // "12,0 - 15,7 s" for the scissors button tooltip ('' = no section chosen)
+  function segmentText(f, loc) {
+    const seg = customSegment(f);
+    if (!seg) return '';
+    const n = (v) => v.toFixed(1).replace('.', loc === 'fr' ? ',' : '.');
+    return `${n(seg.start)} - ${n(seg.end)} s`;
   }
 
   async function onColorApply({ color, gradient, color2, angle }) {
@@ -247,10 +291,12 @@
     closeSiteManagerOnClickOutside: true,
     doubleClickNavigateUp: false,
     notificationSoundEnabled: false,
-    notificationSound: 'chime',
+    notificationSound: 'ring',
     notificationVolume: 100,
     notificationMuted: false,
     customSoundName: '',
+    customSoundStart: 0,
+    customSoundEnd: 0,
     queueDoneBubble: false,
     searchIndexEnabled: false,
     checkUpdates: true,
@@ -387,6 +433,8 @@
 
   // Volume actually used (0 while muted): every preview goes through it.
   const soundVolume = () => (form.notificationMuted ? 0 : form.notificationVolume);
+  // Section of the custom sound chosen in the trimmer (null = first seconds)
+  const soundSegment = () => customSegment(form);
 
   // v1.8.1 - speaker icon of the volume row: mute / unmute (volume kept).
   // At 0 % and not muted, the click brings the volume back to the default.
@@ -396,13 +444,13 @@
     } else {
       form = { ...form, notificationMuted: !form.notificationMuted };
     }
-    if (!form.notificationMuted) playNotificationSound(form.notificationSound, soundVolume());
+    if (!form.notificationMuted) playNotificationSound(form.notificationSound, soundVolume(), soundSegment());
   }
 
   // Moving the slider or typing a value while muted unmutes.
   function onVolumeChange() {
     if (form.notificationMuted) form = { ...form, notificationMuted: false };
-    playNotificationSound(form.notificationSound, soundVolume());
+    playNotificationSound(form.notificationSound, soundVolume(), soundSegment());
   }
 
   function resetSetting(key) {
@@ -552,7 +600,7 @@
                 type="button"
                 class="sound-test-btn"
                 title={$t('testSound')}
-                on:click={() => playNotificationSound(form.notificationSound, soundVolume())}
+                on:click={() => playNotificationSound(form.notificationSound, soundVolume(), soundSegment())}
               >
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                   <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
@@ -574,6 +622,15 @@
                 </svg>
               </button>
               {#if form.customSoundName}
+                <button
+                  type="button"
+                  class="sound-test-btn"
+                  class:has-seg={!!segmentText(form, $locale)}
+                  title={$t('trimOpen').replace('{n}', MAX_SOUND_SECONDS) + (segmentText(form, $locale) ? ' (' + segmentText(form, $locale) + ')' : '')}
+                  on:click={openTrimmer}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><line x1="20" y1="4" x2="8.12" y2="15.88"/><line x1="14.47" y1="14.48" x2="20" y2="20"/><line x1="8.12" y1="8.12" x2="12" y2="12"/></svg>
+                </button>
                 <button
                   type="button"
                   class="sound-test-btn sound-remove-btn"
@@ -993,6 +1050,18 @@
     onEnable={enableSearchIndexFromHelp}
     onDecline={() => showSearchIndexHelp = false}
     onClose={() => showSearchIndexHelp = false}
+  />
+{/if}
+
+{#if trimmer}
+  <SoundTrimmer
+    url={trimmer.url}
+    name={form.customSoundName}
+    start={form.customSoundStart}
+    end={form.customSoundEnd}
+    volume={form.notificationVolume}
+    onSave={onTrimSave}
+    onCancel={onTrimCancel}
   />
 {/if}
 
@@ -1431,6 +1500,8 @@ button.volume-value:hover { border-color: var(--border); background: var(--bg-in
 .sound-test-btn:disabled { opacity: 0.5; cursor: default; }
 .sound-remove-btn:hover:not(:disabled) { color: var(--danger); }
 .sound-test-btn svg { width: 15px; height: 15px; }
+/* scissors: a section of the custom sound is chosen */
+.sound-test-btn.has-seg { color: var(--accent); }
 
 /* ── Date format ── */
 .date-select {

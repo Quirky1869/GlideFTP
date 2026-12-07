@@ -44,6 +44,10 @@ type Settings struct {
 	// Original file name of the user-supplied sound (NotificationSound "custom"),
 	// the file itself lives in the config dir (see app_sound.go). "" = none.
 	CustomSoundName string `json:"customSoundName"`
+	// Section of the custom sound played, chosen in the sound trimmer (v1.8.1),
+	// in seconds. CustomSoundEnd 0 = none: its first 5 seconds are played.
+	CustomSoundStart float64 `json:"customSoundStart"`
+	CustomSoundEnd   float64 `json:"customSoundEnd"`
 	// Remember listed remote folders to speed up searches (opt-in, see
 	// internal/searchindex). SearchIndexAsked: the first-launch explanation
 	// popup has been answered on this device.
@@ -94,7 +98,7 @@ func Default() *Settings {
 		CloseSiteManagerOnClickOutside: true,
 		DoubleClickNavigateUp:          false,
 		NotificationSoundEnabled:       false,
-		NotificationSound:              "chime",
+		NotificationSound:              "ring",
 		NotificationVolume:             100,
 		SearchIndexEnabled:             false,
 		SearchIndexAsked:               false,
@@ -132,6 +136,11 @@ func Load() (*Settings, error) {
 	// 22 is SFTP's port, never an FTP default (the frontend skips it too).
 	if s.DefaultPort < 1 || s.DefaultPort > 65535 || s.DefaultPort == 22 {
 		s.DefaultPort = Default().DefaultPort
+	}
+	// Trimmer section: 0.3 to 5 s (+ rounding margin), else back to "none".
+	if seg := s.CustomSoundEnd - s.CustomSoundStart; s.CustomSoundEnd != 0 &&
+		(s.CustomSoundStart < 0 || seg < 0.29 || seg > 5.01) {
+		s.CustomSoundStart, s.CustomSoundEnd = 0, 0
 	}
 	if s.NotificationVolume < 0 || s.NotificationVolume > 100 {
 		s.NotificationVolume = Default().NotificationVolume

@@ -1152,3 +1152,79 @@ wailsjs/go/models.ts: field added. i18n: notificationVolume, *Hint, volumeTypeVa
 (EN + FR).
 
 ---
+
+#155
+Title: [Feature] Sound trimmer: choose which part of a custom notification sound is played
+Labels: enhancement, ui
+Version fixed: v1.8.1
+Description:
+A custom notification sound longer than 5 seconds only played its first 5
+seconds (MAX_SOUND_SECONDS, see #120). Songs and recordings often start
+with silence or an intro, so the part the user actually wanted was never
+heard. Add a small built-in trimmer to pick the section that is played
+(5 seconds at most, e.g. 3.7 s), without automatic silence detection.
+
+Solution (closing comment):
+Added in v1.8.1.
+
+New SoundTrimmer.svelte (modal over Settings, z-index 700):
+- Waveform: the data: URI is decoded with an OfflineAudioContext at 8 kHz
+  (falls back to 22.05 / 44.1 kHz), reduced to 400 normalised peaks per
+  second and the decoded buffer is dropped, so a 10 min sound costs about
+  40 MB while decoding instead of ~200 MB. Web Audio is on by default in
+  WebKitGTK; decoding uses the same GStreamer plugins as playback. If it
+  fails, a flat line + a note are shown and the section can still be chosen.
+- Overview strip (whole sound, frame of the shown part, click / drag to
+  move it) + detail view (15 s by default, zoom buttons and Ctrl + wheel
+  from 1 s to the whole sound, wheel scrolls).
+- Selection between two handles, draggable as a whole; clicking outside it
+  makes it start there. 0.3 s minimum, 5 s maximum: an edge pushed past a
+  limit drags the other one along instead of getting stuck. Positions are
+  integer tenths of a second (no float drift).
+- Start / End / Length fields to the tenth (m:ss,d from 60 s, the length
+  always in seconds), custom -/+ buttons (no native spinners), arrow keys,
+  Enter / blur to apply, Escape to revert the field. Typing a length keeps
+  the start and moves the end (the start only moves back when the end would
+  pass the end of the sound); "/ 5,0 s max" next to it, accent at 5 s.
+- Play / Stop plays only the selection through an Audio element, like the
+  real notification, with the same fade-out and a moving playhead
+  (requestAnimationFrame); Space toggles it. Reset = first 5 seconds.
+- Escape / ✕ / Cancel close it without closing Settings; the backdrop only
+  closes on a click that started on it (a drag released outside used to
+  count as a click there).
+
+Settings: customSoundStart / customSoundEnd (seconds, end 0 = none = first
+5 s), reset when a sound is loaded or removed, invalid values reset in
+settings.Load(); the whole file is kept so the section can be changed.
+SettingsPanel.svelte: the trimmer opens on its own after loading a sound
+longer than 5 s (Cancel = message "its first 5 seconds will be played, the
+scissors let you choose another part"), and with a new scissors button
+next to the custom sound (accent colour when a section is chosen, tooltip
+with the section). "?" hint of the notification sound updated.
+utils/sound.js: customSegment(settings), playNotificationSound(id, volume,
+segment) seeks to the section (waits for the metadata and the seek), plays
+its length with fadeMsFor() (at most a third of it), timers start once
+playback has really started; queueDone.js and every Settings preview pass
+the section. i18n: trim* keys, customSoundLoadedLong reworded (EN + FR).
+
+---
+
+#156
+Title: [UX] Default notification sound: "Ring" instead of "Chime"
+Labels: enhancement, settings
+Version fixed: v1.8.1
+Description:
+The default notification sound (new install, reset button of the setting,
+fallback after removing the custom sound) was "Chime". The user prefers
+"Ring" ("Sonnerie") as the default.
+
+Solution (closing comment):
+Changed in v1.8.1.
+
+internal/settings/settings.go Default(): NotificationSound "ring".
+SettingsPanel.svelte DEFAULTS.notificationSound 'ring' (reset button,
+removing the custom sound while it was selected). A sound already saved in
+settings.json is kept as it is. utils/sound.js still falls back to the
+first sound of the list for an unknown id (unchanged).
+
+---

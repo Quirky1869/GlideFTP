@@ -11,7 +11,24 @@ import { GetCustomSound } from '../../wailsjs/go/main/App.js';
 
 // Any sound (custom ones especially) is cut after this, with a short fade-out
 export const MAX_SOUND_SECONDS = 5;
+// Shortest section the sound trimmer allows (v1.8.1, SoundTrimmer.svelte)
+export const TRIM_MIN_SECONDS = 0.3;
 const FADE_MS = 400;
+
+// Fade-out length for a section of `seconds` (never more than a third of it)
+export function fadeMsFor(seconds) {
+  return Math.min(FADE_MS, Math.max(0, seconds * 1000 / 3));
+}
+
+// Section of the custom sound chosen in the trimmer (settings
+// customSoundStart / customSoundEnd, seconds). end 0 = none: the first
+// MAX_SOUND_SECONDS are played. Returns null when not usable.
+export function customSegment(s) {
+  const start = Number(s?.customSoundStart) || 0;
+  const end = Number(s?.customSoundEnd) || 0;
+  if (end <= 0 || start < 0 || end - start < TRIM_MIN_SECONDS - 0.001 || end - start > MAX_SOUND_SECONDS + 0.001) return null;
+  return { start, end };
+}
 
 // User-supplied sound (Settings > Notifications > Load a sound...), id "custom".
 // Stored by the backend in the config dir, fetched once as a data: URI.
@@ -57,6 +74,14 @@ export function setCustomSoundUrl(url) {
   delete audioCache[CUSTOM_SOUND_ID];
 }
 
+// data: URI of the installed custom sound ('' = none)
+export async function getCustomSoundUrl() {
+  if (customSoundUrl === null) {
+    try { customSoundUrl = (await GetCustomSound()) || ''; } catch { customSoundUrl = ''; }
+  }
+  return customSoundUrl;
+}
+
 async function resolveSound(id) {
   if (id === CUSTOM_SOUND_ID) {
     if (customSoundUrl === null) {
@@ -87,8 +112,30 @@ export function probeSound(url) {
 
 let stopTimers = [];
 let playing = null;
+let playSeq = 0;
+
+// Seeks before playing: the element may not have its metadata yet (a
+// currentTime set then is ignored), so wait for it, then for the seek.
+function seekTo(audio, t) {
+  return new Promise(resolve => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; resolve(); } };
+    const apply = () => {
+      if (Math.abs(audio.currentTime - t) < 0.02) return finish();
+      audio.addEventListener('seeked', finish, { once: true });
+      try { audio.currentTime = t; } catch { finish(); }
+      setTimeout(finish, 1500);
+    };
+    if (audio.readyState >= 1) apply();
+    else {
+      audio.addEventListener('loadedmetadata', apply, { once: true });
+      setTimeout(finish, 3000);
+    }
+  });
+}
 
 function stopCurrent() {
+  playSeq++;
   stopTimers.forEach(clearTimeout);
   stopTimers = [];
   if (playing) {
@@ -100,24 +147,36 @@ function stopCurrent() {
 
 // volumePct (0-100, setting notificationVolume, v1.8.1) is a share of the
 // system / app mixer level: an Audio element can't play louder than 1.0.
-// Playback stops after MAX_SOUND_SECONDS (fading out over the last FADE_MS).
-export async function playNotificationSound(id, volumePct = 100) {
+// segment ({ start, end } from customSegment(settings), custom sound only)
+// plays the section chosen in the sound trimmer; otherwise the sound plays
+// from its start. Playback stops after MAX_SOUND_SECONDS at most, fading
+// out over the last FADE_MS (shorter for a very short section).
+export async function playNotificationSound(id, volumePct = 100, segment = null) {
   const sound = await resolveSound(id);
   const vol = Math.min(1, Math.max(0, (Number(volumePct) || 0) / 100));
-  if (vol === 0) { stopCurrent(); return; }
+  stopCurrent();
+  if (vol === 0) return;
+  const mine = playSeq;
+  const seg = sound.id === CUSTOM_SOUND_ID ? segment : null;
+  const from = seg ? seg.start : 0;
+  const seconds = seg ? Math.min(MAX_SOUND_SECONDS, seg.end - seg.start) : MAX_SOUND_SECONDS;
   try {
-    stopCurrent();
     const audio = getAudio(sound);
     audio.volume = vol;
-    audio.currentTime = 0;
     playing = audio;
-    audio.play().catch(err => console.error('[GlideFTP] notification sound failed to play:', err));
-    const fadeStart = MAX_SOUND_SECONDS * 1000 - FADE_MS;
+    await seekTo(audio, from);
+    if (mine !== playSeq) return; // another sound started meanwhile
+    await audio.play();
+    if (mine !== playSeq) { audio.pause(); return; }
+    // timers start once playback has really started (decoding / seeking a
+    // long custom sound can take a moment)
+    const total = seconds * 1000;
+    const fade = fadeMsFor(seconds);
     const steps = 8;
     for (let i = 1; i <= steps; i++) {
-      stopTimers.push(setTimeout(() => { audio.volume = Math.max(0, vol * (1 - i / steps)); }, fadeStart + (FADE_MS * i) / steps));
+      stopTimers.push(setTimeout(() => { audio.volume = Math.max(0, vol * (1 - i / steps)); }, total - fade + (fade * i) / steps));
     }
-    stopTimers.push(setTimeout(stopCurrent, MAX_SOUND_SECONDS * 1000));
+    stopTimers.push(setTimeout(stopCurrent, total));
   } catch (e) {
     console.error('[GlideFTP] notification sound error:', e);
   }

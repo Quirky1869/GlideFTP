@@ -330,6 +330,8 @@ export namespace settings {
 	    queueDoneBubble: boolean;
 	    queueDoneCommand: string;
 	    customSoundName: string;
+	    customSoundStart: number;
+	    customSoundEnd: number;
 	    searchIndexEnabled: boolean;
 	    searchIndexAsked: boolean;
 	    checkUpdates: boolean;
@@ -375,6 +377,8 @@ export namespace settings {
 	        this.queueDoneBubble = source["queueDoneBubble"];
 	        this.queueDoneCommand = source["queueDoneCommand"];
 	        this.customSoundName = source["customSoundName"];
+	        this.customSoundStart = source["customSoundStart"];
+	        this.customSoundEnd = source["customSoundEnd"];
 	        this.searchIndexEnabled = source["searchIndexEnabled"];
 	        this.searchIndexAsked = source["searchIndexAsked"];
 	        this.checkUpdates = source["checkUpdates"];
