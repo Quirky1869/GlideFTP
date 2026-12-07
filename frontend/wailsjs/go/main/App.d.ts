@@ -24,6 +24,8 @@ export function CancelSearch():Promise<void>;
 
 export function CancelTransfer(arg1:string):Promise<void>;
 
+export function ChangeMasterPassword(arg1:string,arg2:string):Promise<void>;
+
 export function CheckForUpdate():Promise<main.UpdateInfo>;
 
 export function ChooseAppAndOpen(arg1:string):Promise<void>;
@@ -52,9 +54,13 @@ export function DeleteSite(arg1:string):Promise<void>;
 
 export function DirSize(arg1:string,arg2:boolean,arg3:string):Promise<main.DirSizeResult>;
 
+export function DisableMasterPassword(arg1:string):Promise<void>;
+
 export function Disconnect():Promise<void>;
 
 export function DoImportSites(arg1:string,arg2:string):Promise<number>;
+
+export function EnableMasterPassword(arg1:string):Promise<void>;
 
 export function ExpandLocalPath(arg1:string):Promise<string>;
 
@@ -94,6 +100,8 @@ export function GetRemoteCwd():Promise<string>;
 
 export function GetSearchIndexInfo():Promise<main.SearchIndexInfo>;
 
+export function GetSecurityStatus():Promise<main.SecurityStatus>;
+
 export function GetSettings():Promise<settings.Settings>;
 
 export function GetSites():Promise<Array<sites.Site>>;
@@ -119,6 +127,8 @@ export function LocalMkDir(arg1:string):Promise<void>;
 export function LocalRename(arg1:string,arg2:string):Promise<void>;
 
 export function LocalSearch(arg1:string,arg2:string,arg3:boolean):Promise<Array<fs.FileEntry>>;
+
+export function Lock():Promise<void>;
 
 export function OpenContainingFolder(arg1:string):Promise<void>;
 
@@ -166,6 +176,8 @@ export function RemoveTransfer(arg1:string):Promise<void>;
 
 export function ReorderSites(arg1:Array<string>):Promise<void>;
 
+export function ResetMasterPassword():Promise<void>;
+
 export function ResumePausedTransfers(arg1:string):Promise<number>;
 
 export function RetryTransfer(arg1:string,arg2:boolean):Promise<void>;
@@ -185,6 +197,8 @@ export function StopConnectionTransfers(arg1:Array<string>,arg2:boolean):Promise
 export function SwitchConnection(arg1:string):Promise<void>;
 
 export function TestConnection(arg1:connection.Config):Promise<void>;
+
+export function Unlock(arg1:string):Promise<void>;
 
 export function UnsentOpenedFileCount():Promise<number>;
 

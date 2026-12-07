@@ -269,6 +269,24 @@ export namespace main {
 	        this.sizeBytes = source["sizeBytes"];
 	    }
 	}
+	export class SecurityStatus {
+	    enabled: boolean;
+	    locked: boolean;
+	    keyringAvailable: boolean;
+	    minLength: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SecurityStatus(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.enabled = source["enabled"];
+	        this.locked = source["locked"];
+	        this.keyringAvailable = source["keyringAvailable"];
+	        this.minLength = source["minLength"];
+	    }
+	}
 	export class UpdateInfo {
 	    current: string;
 	    latest: string;
@@ -341,6 +359,8 @@ export namespace settings {
 	    compareHideIdentical: boolean;
 	    compareAlign: boolean;
 	    caseSensitiveSort: boolean;
+	    autoLockValue: number;
+	    autoLockUnit: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -388,6 +408,8 @@ export namespace settings {
 	        this.compareHideIdentical = source["compareHideIdentical"];
 	        this.compareAlign = source["compareAlign"];
 	        this.caseSensitiveSort = source["caseSensitiveSort"];
+	        this.autoLockValue = source["autoLockValue"];
+	        this.autoLockUnit = source["autoLockUnit"];
 	    }
 	}
 

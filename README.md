@@ -43,7 +43,7 @@
 - **Quick connect** - reconnect or open an additional connection straight from the toolbar without going through the Site Manager
 - **Site manager** - save, edit and quickly reconnect to your favorite servers; add notes to each site; reorder sites by drag-and-drop; duplicate a site in one click; selective export (choose which sites to include); export/import as JSON or encrypted `.gfe`
 - **Native Linux packages** - available as `.deb` (Debian/Ubuntu), `.rpm` (Fedora/RHEL), and on the AUR (`glideftp-bin`) for Arch Linux; automatic releases via GitHub Actions on each version tag
-- **Secure password storage** - passwords are stored in the OS keyring (gnome-keyring/kwallet on Linux, Windows Credential Manager on Windows), never in plain text on disk
+- **Secure password storage** - passwords are stored encrypted in the OS keyring (gnome-keyring/kwallet on Linux, Windows Credential Manager on Windows), never in plain text, with an optional master password (see [Master password](#master-password))
 - **Ask-password auth** - password is never saved; prompted at connect time
 - **SFTP auto-coupling** - selecting SFTP automatically sets authentication to Interactive (or SSH Key) and vice versa
 - **Path autocomplete** - dropdown suggestions while typing in the path bar
@@ -158,6 +158,17 @@ chmod +x GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ./GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ```
 
+## Master password
+
+Since v1.8.1 the passwords of your sites are stored **encrypted** in the keyring, never in clear:
+
+- **Without a master password** (default), they are encrypted with a key built into GlideFTP. Tools that dump every password stored on a computer only get unreadable text. This is scrambling, not real protection: someone studying GlideFTP itself could recover them.
+- **With a master password** (Settings > Security), they are encrypted with a key that only this password opens (Argon2id + AES-256-GCM). GlideFTP starts locked and asks for it first, and it can lock itself after a chosen time of inactivity. Transfers keep running while it is locked.
+
+There is **no way to recover a forgotten master password**. "Forgot your master password?" on the lock screen deletes the stored passwords (your sites are kept) so you are never locked out.
+
+Not covered: malware running while GlideFTP is unlocked (keylogger, memory reading). Versions before 1.8.1 can't read the encrypted passwords: going back to one means typing them again.
+
 ## Uninstall completely
 
 Removing the program leaves your settings, saved sites and passwords behind. To remove everything:
@@ -178,7 +189,7 @@ Removing the program leaves your settings, saved sites and passwords behind. To 
 
 | Path | Content |
 |---|---|
-| `~/.config/GlideFTP/` | settings, saved sites (without passwords), favourites, unfinished transfers, custom sound |
+| `~/.config/GlideFTP/` | settings, saved sites (without passwords), favourites, unfinished transfers, custom sound, master password key (`security.json`) |
 | `~/.cache/GlideFTP/search-index/` | search index (if enabled) |
 | `~/.local/share/<name>/` and `~/.cache/<name>/` | interface data (column widths, recent colours...). `<name>` is the name of the executable: `glideftp` (AUR, .deb, .rpm), `GlideFTP` (Linux binary), `GlideFTP-Debian-x86_64-vX.Y.Z.AppImage` / `GlideFTP-Arch-x86_64-vX.Y.Z.AppImage` (one folder per AppImage version) |
 | `/tmp/GlideFTP/` | temporary files (emptied automatically at each start and exit) |
@@ -197,7 +208,7 @@ secret-tool clear service GlideFTP
 
 | Path | Content |
 |---|---|
-| `%APPDATA%\GlideFTP\` | settings, saved sites (without passwords), favourites, unfinished transfers, custom sound |
+| `%APPDATA%\GlideFTP\` | settings, saved sites (without passwords), favourites, unfinished transfers, custom sound, master password key (`security.json`) |
 | `%LOCALAPPDATA%\GlideFTP\search-index\` | search index (if enabled) |
 | `%APPDATA%\<name>.exe\` | interface data (WebView2). `<name>.exe` is the name of the executable, e.g. `GlideFTP-Windows-v1.8.0.exe` or `GlideFTP.exe` (one folder per executable name) |
 | `%TEMP%\GlideFTP\` | temporary files (emptied automatically at each start and exit) |
@@ -328,7 +339,7 @@ Releases are available [here](https://github.com/Quirky1869/GlideFTP/releases)
 - **Connexion rapide** - reconnectez-vous ou ouvrez une connexion supplémentaire directement depuis la barre d'outils, sans passer par le Gestionnaire de sites
 - **Gestionnaire de sites** - enregistrez, modifiez et reconnectez-vous rapidement à vos serveurs favoris ; ajoutez des notes à chaque site ; réorganisez les sites par glisser-déposer ; dupliquez un site en un clic ; export sélectif (choisissez quels sites inclure) ; exportez/importez en JSON ou en `.gfe` chiffré
 - **Paquets Linux natifs** - disponible en `.deb` (Debian/Ubuntu), `.rpm` (Fedora/RHEL), et sur l'AUR (`glideftp-bin`) pour Arch Linux ; releases automatisées via GitHub Actions à chaque tag de version
-- **Stockage sécurisé des mots de passe** - les mots de passe sont stockés dans le keyring système (gnome-keyring/kwallet sur Linux, Gestionnaire de mots de passe Windows), jamais en clair sur le disque
+- **Stockage sécurisé des mots de passe** - les mots de passe sont stockés chiffrés dans le keyring système (gnome-keyring/kwallet sur Linux, Gestionnaire de mots de passe Windows), jamais en clair, avec un mot de passe maître en option (voir [Mot de passe maître](#mot-de-passe-maître))
 - **Auth demande de mot de passe** - le mot de passe n'est jamais enregistré ; saisi au moment de la connexion
 - **Couplage automatique SFTP** - sélectionner SFTP active automatiquement l'authentification Interactive (ou Clé SSH) et inversement
 - **Autocomplétion de chemin** - suggestions dans la barre de chemin lors de la saisie
@@ -443,6 +454,17 @@ chmod +x GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ./GlideFTP-Arch-x86_64-v1.7.9.AppImage
 ```
 
+## Mot de passe maître
+
+Depuis la v1.8.1, les mots de passe de vos sites sont stockés **chiffrés** dans le trousseau, jamais en clair :
+
+- **Sans mot de passe maître** (par défaut), ils sont chiffrés avec une clé intégrée à GlideFTP. Les outils qui récupèrent tous les mots de passe d'un ordinateur n'obtiennent qu'un texte illisible. C'est un brouillage, pas une vraie protection : quelqu'un qui étudie GlideFTP lui-même pourrait les retrouver.
+- **Avec un mot de passe maître** (Paramètres > Sécurité), ils sont chiffrés avec une clé que seul ce mot de passe ouvre (Argon2id + AES-256-GCM). GlideFTP démarre verrouillé et le demande d'abord, et peut se verrouiller seul après un temps d'inactivité choisi. Les transferts continuent pendant le verrouillage.
+
+Il n'existe **aucun moyen de récupérer un mot de passe maître oublié**. « Mot de passe maître oublié ? » sur l'écran de verrouillage supprime les mots de passe enregistrés (vos sites restent) : vous n'êtes donc jamais bloqué.
+
+Non couvert : un programme malveillant qui tourne pendant que GlideFTP est déverrouillé (enregistreur de frappe, lecture de la mémoire). Les versions antérieures à la 1.8.1 ne savent pas lire les mots de passe chiffrés : revenir à l'une d'elles oblige à les retaper.
+
 ## Désinstallation complète
 
 Supprimer le programme laisse vos paramètres, sites enregistrés et mots de passe. Pour tout supprimer :
@@ -463,7 +485,7 @@ Supprimer le programme laisse vos paramètres, sites enregistrés et mots de pas
 
 | Chemin | Contenu |
 |---|---|
-| `~/.config/GlideFTP/` | paramètres, sites enregistrés (sans mots de passe), favoris, transferts non terminés, son personnalisé |
+| `~/.config/GlideFTP/` | paramètres, sites enregistrés (sans mots de passe), favoris, transferts non terminés, son personnalisé, clé du mot de passe maître (`security.json`) |
 | `~/.cache/GlideFTP/search-index/` | index de recherche (s'il est activé) |
 | `~/.local/share/<nom>/` et `~/.cache/<nom>/` | données de l'interface (largeur des colonnes, couleurs récentes...). `<nom>` est le nom de l'exécutable : `glideftp` (AUR, .deb, .rpm), `GlideFTP` (binaire Linux), `GlideFTP-Debian-x86_64-vX.Y.Z.AppImage` / `GlideFTP-Arch-x86_64-vX.Y.Z.AppImage` (un dossier par version d'AppImage) |
 | `/tmp/GlideFTP/` | fichiers temporaires (vidé automatiquement à chaque démarrage et fermeture) |
@@ -482,7 +504,7 @@ secret-tool clear service GlideFTP
 
 | Chemin | Contenu |
 |---|---|
-| `%APPDATA%\GlideFTP\` | paramètres, sites enregistrés (sans mots de passe), favoris, transferts non terminés, son personnalisé |
+| `%APPDATA%\GlideFTP\` | paramètres, sites enregistrés (sans mots de passe), favoris, transferts non terminés, son personnalisé, clé du mot de passe maître (`security.json`) |
 | `%LOCALAPPDATA%\GlideFTP\search-index\` | index de recherche (s'il est activé) |
 | `%APPDATA%\<nom>.exe\` | données de l'interface (WebView2). `<nom>.exe` est le nom de l'exécutable, par ex. `GlideFTP-Windows-v1.8.0.exe` ou `GlideFTP.exe` (un dossier par nom d'exécutable) |
 | `%TEMP%\GlideFTP\` | fichiers temporaires (vidé automatiquement à chaque démarrage et fermeture) |

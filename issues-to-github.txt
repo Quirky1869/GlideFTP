@@ -1237,3 +1237,77 @@ settings.json is kept as it is. utils/sound.js still falls back to the
 first sound of the list for an unknown id (unchanged).
 
 ---
+
+#157
+Title: [Feature] Encrypted stored passwords + optional master password with lock screen
+Labels: enhancement, security, settings
+Version fixed: v1.8.1
+Description:
+LaZagne (a tool that collects every password stored on a computer) dumped a
+GlideFTP site password in clear from the Windows Credential Manager
+(target GlideFTP:<siteId>). The keyring entries held the clear password:
+on Windows DPAPI only binds them to the user session, so any program of the
+same user reads them; on Linux the session keyring is unlocked at login and
+readable over D-Bus just the same. The opaque site ID protects nothing,
+sites.json maps it to the host and user.
+Wanted: passwords never in clear in the keyring, and an optional master
+password (Settings > Security) that GlideFTP asks for at startup and after a
+chosen time of inactivity, with a way out if it is forgotten.
+
+Solution (closing comment):
+Fixed in v1.8.1.
+
+New package internal/vault between the app and the keyring:
+- Keyring values are now "glideftp:v1:B:" or "glideftp:v1:A:" +
+  base64(nonce | AES-256-GCM ciphertext), the site ID as additional data (a
+  value copied to another site does not decrypt).
+- Mode B (default, no master password): key built into GlideFTP (scattered
+  bytes + SHA-256, not a plain literal). Obfuscation only, stated as such in
+  the "?" hints and the README: it defeats generic dumpers, not someone
+  studying GlideFTP.
+- Mode A (master password on): a random 32-byte data key encrypts the
+  entries; security.json (config dir, atomic write) holds the Argon2id salt
+  and the data key wrapped with AES-256-GCM by Argon2id(master password)
+  (same parameters as the .gfe export, crypto.DeriveKey now exported). A
+  wrong password fails the GCM check. Changing the master password only
+  rewraps the data key (one file write, no keyring entry touched, nothing
+  left half-done if interrupted). The data key is in memory only while
+  unlocked and overwritten with zeros on Lock().
+- Normalize(siteIDs): clear entries from older versions → B at startup
+  (migratePasswords), B → A at unlock, leftover A → B when off. Enable
+  writes security.json first then re-encrypts (an interrupted run leaves B
+  entries, still readable, converted at the next unlock); Disable checks the
+  password, re-encrypts A → B, then removes security.json.
+- The on/off state is security.json, never settings.json: importing a
+  settings file can't turn the master password off.
+app.go: every site password read/write goes through the vault (GetSites
+sends no password while locked, buildSiteConfig / UpdateSite / encrypted
+exports return "locked"); a missing keyring still just stores nothing,
+as before. app_security.go: GetSecurityStatus, Unlock (1 s extra wait on a
+wrong password, one check at a time), Lock, Enable/Change/Disable
+MasterPassword (minimum 8 characters, checked on both sides),
+ResetMasterPassword.
+Frontend: stores/security.js (status, lockApp/unlockApp, inactivity
+watch: mouse/keyboard events on window in the capture phase; the first
+action after the delay is stopped and the lock screen shows instead; a
+10 s timer and visibilitychange lock an untouched window, Date.now() based
+so sleep counts). LockScreen.svelte: opaque, above everything (z-index
+9000), also shown until the status is known at startup so a locked
+GlideFTP never flashes its content; password field with eye, "N transfers
+keep running in the background", "Forgot your master password?" →
+confirmation → ResetMasterPassword (stored passwords deleted, sites kept,
+master password off). Keys typed outside it are dropped, App's shortcuts
+are off while locked. Settings: new "Security" section (card) with its
+"?" (principle, B is only scrambling, limit: malware while unlocked);
+"Master password" row with its own "?" (warning: no recovery) and Turn on /
+Change / Turn off (MasterPasswordModal.svelte: confirmation field,
+"I understand" box required to turn it on, an eye in each password field
+(a first version had one "Show the passwords" link under the fields), spinner while
+Argon2id runs, Escape closes only the modal); when on, "Automatic lock"
+(number + minutes/hours, settings autoLockValue / autoLockUnit, default 0 =
+never, own "?") and "Lock now". Transfers and open connections keep running
+while locked (they hold their own credentials); a connection lost while
+locked can only be reopened after unlocking. README: "Master password"
+section (+ security.json in the uninstall tables).
+
+---

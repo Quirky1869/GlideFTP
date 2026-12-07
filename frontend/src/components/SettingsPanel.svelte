@@ -8,6 +8,8 @@
   import { formatBytes } from '../stores/transfers.js';
   import ColorPicker from './ColorPicker.svelte';
   import SoundTrimmer from './SoundTrimmer.svelte';
+  import MasterPasswordModal from './MasterPasswordModal.svelte';
+  import { security, refreshSecurity, lockApp, resetActivity } from '../stores/security.js';
   import { trapFocus } from '../utils/focusTrap.js';
   import { NOTIFICATION_SOUNDS, CUSTOM_SOUND_ID, MAX_SOUND_SECONDS, playNotificationSound, probeSound, setCustomSoundUrl, getCustomSoundUrl, customSegment } from '../utils/sound.js';
   import { notify } from '../stores/notify.js';
@@ -110,10 +112,12 @@
     showDateTip = true;
   }
 
-  function openHint(e, key) {
+  function openHint(e, key, vars = {}) {
     const r = e.currentTarget.getBoundingClientRect();
     const above = r.top > window.innerHeight / 2;
-    hint = { text: $t(key), x: r.left, y: above ? r.top - 8 : r.bottom + 8, above };
+    let text = $t(key);
+    for (const [k, v] of Object.entries(vars)) text = text.replace(`{${k}}`, v);
+    hint = { text, x: r.left, y: above ? r.top - 8 : r.bottom + 8, above };
   }
   function closeHint() { hint = null; }
 
@@ -323,7 +327,25 @@
     compareHideIdentical: false,
     compareAlign: false,
     caseSensitiveSort: false,
+    autoLockValue: 0,
+    autoLockUnit: 'minutes',
   };
+
+  // ── Security (v1.8.1): master password ──
+  // Its on/off state is not a setting (security.json on the Go side, so an
+  // imported settings file can't turn it off); only the auto-lock delay is.
+  let masterModal = null; // 'enable' | 'change' | 'disable'
+  refreshSecurity();
+
+  function onMasterDone(mode) {
+    masterModal = null;
+    refreshSecurity();
+    resetActivity();
+    notify($t(mode === 'enable' ? 'masterEnabledDone' : mode === 'change' ? 'masterChangedDone' : 'masterDisabledDone'));
+  }
+
+  // Delay changed: the inactivity count starts again from now.
+  $: form.autoLockValue, form.autoLockUnit, resetActivity();
 
   // ── Updates (section "Mises à jour") ──
   // Version comes from the Go side (version.go, set at build time by make.sh).
@@ -474,6 +496,7 @@
   function resetSetting(key) {
     if (key in DEFAULTS) form = { ...form, [key]: DEFAULTS[key] };
     if (key === 'notificationVolume') form = { ...form, notificationMuted: false };
+    if (key === 'autoLockValue') form = { ...form, autoLockUnit: DEFAULTS.autoLockUnit };
     if (key === 'dateFormat') syncDateAdvanced();
   }
 
@@ -978,6 +1001,54 @@
       </div>
     </section>
 
+    <!-- Security (v1.8.1) -->
+    <section>
+      <!-- The ? sits next to the h3, not inside: the h3's gradient text would make it transparent -->
+      <div class="section-title">
+        <h3>{$t('securitySection')}</h3>
+        <button type="button" class="help-btn hint-btn" aria-label={$t('securityHint')} on:mouseenter={(e) => openHint(e, 'securityHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'securityHint')} on:blur={closeHint}>?</button>
+      </div>
+      <div class="card">
+        <div class="setting-row">
+          <label on:click|self|preventDefault>{$t('masterPassword')} {#if $security.enabled}<span class="master-on">{$t('masterOn')}</span>{/if} <button type="button" class="help-btn hint-btn" aria-label={$t('masterPassword')} on:mouseenter={(e) => openHint(e, 'masterPasswordHint', { n: $security.minLength })} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'masterPasswordHint', { n: $security.minLength })} on:blur={closeHint}>?</button></label>
+          <div class="master-actions">
+            {#if $security.enabled}
+              <button class="browse-btn" on:click={() => masterModal = 'change'}>{$t('masterChange')}</button>
+              <button class="browse-btn danger-outline" on:click={() => masterModal = 'disable'}>{$t('masterDisable')}</button>
+            {:else}
+              <button class="browse-btn" disabled={!$security.keyringAvailable} title={$security.keyringAvailable ? '' : $t('masterNoKeyring')} on:click={() => masterModal = 'enable'}>{$t('masterEnable')}</button>
+            {/if}
+          </div>
+        </div>
+        {#if !$security.keyringAvailable && !$security.enabled}
+          <div class="setting-note">{$t('masterNoKeyring')}</div>
+        {/if}
+        {#if $security.enabled}
+          <div class="setting-row">
+            <label on:click|self|preventDefault>{$t('autoLock')} <button type="button" class="help-btn hint-btn" aria-label={$t('autoLockHint')} on:mouseenter={(e) => openHint(e, 'autoLockHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'autoLockHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.autoLockValue === DEFAULTS.autoLockValue && form.autoLockUnit === DEFAULTS.autoLockUnit} on:click|stopPropagation={() => resetSetting('autoLockValue')} title={$t('resetToDefault')}>↺</button></label>
+            <div class="autolock-inputs">
+              <div class="num-input">
+                <button class="num-btn" on:click={() => step('autoLockValue', -1, 0, 9999)}>−</button>
+                <input type="number" bind:value={form.autoLockValue} min="0" max="9999" on:change={() => { const n = Math.round(Number(form.autoLockValue)); form = { ...form, autoLockValue: Number.isFinite(n) ? Math.max(0, Math.min(9999, n)) : 0 }; }} />
+                <button class="num-btn" on:click={() => step('autoLockValue', 1, 0, 9999)}>+</button>
+              </div>
+              <select class="date-select autolock-unit" bind:value={form.autoLockUnit}>
+                <option value="minutes">{$t('autoLockMinutes')}</option>
+                <option value="hours">{$t('autoLockHours')}</option>
+              </select>
+            </div>
+          </div>
+          <div class="setting-row">
+            <label on:click|self|preventDefault>{$t('lockNow')} <button type="button" class="help-btn hint-btn" aria-label={$t('lockNowHint')} on:mouseenter={(e) => openHint(e, 'lockNowHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'lockNowHint')} on:blur={closeHint}>?</button></label>
+            <button class="browse-btn lock-now-btn" on:click={lockApp}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+              {$t('lockBtn')}
+            </button>
+          </div>
+        {/if}
+      </div>
+    </section>
+
     <!-- Updates -->
     <section>
       <h3>{$t('updatesSection')}</h3>
@@ -1068,6 +1139,15 @@
     onEnable={enableSearchIndexFromHelp}
     onDecline={() => showSearchIndexHelp = false}
     onClose={() => showSearchIndexHelp = false}
+  />
+{/if}
+
+{#if masterModal}
+  <MasterPasswordModal
+    mode={masterModal}
+    minLength={$security.minLength}
+    onDone={onMasterDone}
+    onCancel={() => masterModal = null}
   />
 {/if}
 
@@ -1640,6 +1720,29 @@ button.volume-value:hover { border-color: var(--border); background: var(--bg-in
 }
 .io-icon-btn:hover { background: var(--bg-button-hover); color: var(--accent); border-color: var(--accent); }
 .io-icon-btn svg { width: 15px; height: 15px; }
+
+/* ── Security (v1.8.1) ── */
+.master-actions, .autolock-inputs { display: flex; align-items: center; gap: 8px; }
+.master-on {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--success);
+  border: 1px solid var(--success);
+  border-radius: 10px;
+  padding: 1px 8px;
+  margin-left: 4px;
+}
+.browse-btn:disabled { opacity: 0.5; cursor: default; }
+.browse-btn.danger-outline { color: var(--danger); border-color: var(--danger); }
+.browse-btn.danger-outline:hover { background: var(--danger); color: white; }
+.lock-now-btn { display: flex; align-items: center; gap: 6px; }
+.lock-now-btn svg { width: 13px; height: 13px; }
+.autolock-unit { width: auto; }
+.setting-note {
+  font-size: 12px;
+  color: var(--warning, var(--text-secondary));
+  padding: 0 16px 10px;
+}
 
 .saved-msg { font-size: 13px; color: var(--success); }
 

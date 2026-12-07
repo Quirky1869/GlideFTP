@@ -102,6 +102,13 @@ func IsEncrypted(data []byte) bool {
 	return len(data) >= 4 && string(data[:4]) == magic
 }
 
+// DeriveKey derives a 32-byte AES-256 key from a passphrase with the same
+// Argon2id parameters as the .gfe export (also used by the master password,
+// internal/vault).
+func DeriveKey(passphrase string, salt []byte) []byte {
+	return deriveKey(passphrase, salt)
+}
+
 func deriveKey(passphrase string, salt []byte) []byte {
 	return argon2.IDKey([]byte(passphrase), salt, argonTime, argonMemory, argonThreads, keyLen)
 }

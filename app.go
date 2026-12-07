@@ -20,6 +20,7 @@ import (
 	"GlideFTP/internal/settings"
 	"GlideFTP/internal/sites"
 	"GlideFTP/internal/transfer"
+	"GlideFTP/internal/vault"
 
 	"github.com/wailsapp/wails/v2/pkg/options"
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -32,6 +33,8 @@ type App struct {
 	siteMgr     *sites.Manager
 	appSettings *settings.Settings
 	keyringMgr  *keyring.Manager
+	// Site passwords, encrypted in the keyring; master password (app_security.go).
+	vault *vault.Vault
 
 	// Set once the user chose what to do with running transfers on quit
 	// (QuitWithTransfers): beforeClose then lets the window close.
@@ -61,11 +64,13 @@ type App struct {
 
 func NewApp() *App {
 	s, _ := settings.Load()
+	kr := keyring.NewManager()
 	app := &App{
 		connMgr:     connection.NewManager(),
 		siteMgr:     sites.NewManager(),
 		appSettings: s,
-		keyringMgr:  keyring.NewManager(),
+		keyringMgr:  kr,
+		vault:       vault.New(kr),
 		favMgr:      favorites.NewManager(),
 	}
 	return app
@@ -135,6 +140,7 @@ func (a *App) migratePasswords() {
 	migrated := false
 	for _, site := range allSites {
 		if site.Password != "" && needsKeyring(string(site.AuthType)) {
+			// Raw keyring write: the clear value is encrypted just below.
 			if err := a.keyringMgr.Set(site.ID, site.Password); err == nil {
 				migrated = true
 			}
@@ -144,6 +150,19 @@ func (a *App) migratePasswords() {
 		// Re-save sites.json with passwords stripped (save() always strips them).
 		_ = a.siteMgr.Persist()
 	}
+	// v1.8.1: clear passwords left in the keyring by older versions are
+	// encrypted (mode B; when the master password is on, at unlock).
+	a.vault.Normalize(a.siteIDs())
+}
+
+// siteIDs lists the IDs of every saved site (keyring entries are keyed by them).
+func (a *App) siteIDs() []string {
+	all := a.siteMgr.GetAll()
+	ids := make([]string, len(all))
+	for i, s := range all {
+		ids[i] = s.ID
+	}
+	return ids
 }
 
 // needsKeyring reports whether a given authType should store a password in the keyring.
@@ -235,7 +254,8 @@ func (a *App) GetKeyringStatus() string {
 func (a *App) GetSites() []sites.Site {
 	siteList := a.siteMgr.GetAll()
 	for i := range siteList {
-		if pwd, err := a.keyringMgr.Get(siteList[i].ID); err == nil && pwd != "" {
+		// Locked (master password): no password is sent, the lock screen covers the app.
+		if pwd, err := a.vault.Get(siteList[i].ID); err == nil && pwd != "" {
 			siteList[i].Password = pwd
 		}
 	}
@@ -250,7 +270,11 @@ func (a *App) CreateSite(s sites.Site) (sites.Site, error) {
 		return sites.Site{}, err
 	}
 	if password != "" && needsKeyring(string(s.AuthType)) {
-		_ = a.keyringMgr.Set(created.ID, password)
+		// No keyring = no stored password (warning banner in the Site Manager),
+		// as before; only "locked" is reported.
+		if err := a.vault.Set(created.ID, password); err == vault.ErrLocked {
+			return created, err
+		}
 	}
 	created.Password = password
 	return created, nil
@@ -259,19 +283,22 @@ func (a *App) CreateSite(s sites.Site) (sites.Site, error) {
 func (a *App) UpdateSite(s sites.Site) error {
 	password := s.Password
 	s.Password = ""
+	if _, locked := a.vault.Status(); locked {
+		return vault.ErrLocked
+	}
 	if err := a.siteMgr.Update(s); err != nil {
 		return err
 	}
 	if !needsKeyring(string(s.AuthType)) || password == "" {
-		_ = a.keyringMgr.Delete(s.ID)
-	} else {
-		_ = a.keyringMgr.Set(s.ID, password)
+		_ = a.vault.Delete(s.ID)
+	} else if err := a.vault.Set(s.ID, password); err == vault.ErrLocked {
+		return err
 	}
 	return nil
 }
 
 func (a *App) DeleteSite(id string) error {
-	_ = a.keyringMgr.Delete(id)
+	_ = a.vault.Delete(id)
 	return a.siteMgr.Delete(id)
 }
 
@@ -322,7 +349,11 @@ func (a *App) ExportSitesEncrypted(passphrase string) error {
 	}
 	allSites := a.siteMgr.GetAll()
 	for i := range allSites {
-		if pwd, err := a.keyringMgr.Get(allSites[i].ID); err == nil && pwd != "" {
+		pwd, err := a.vault.Get(allSites[i].ID)
+		if err == vault.ErrLocked {
+			return err
+		}
+		if err == nil && pwd != "" {
 			allSites[i].Password = pwd
 		}
 	}
@@ -379,7 +410,11 @@ func (a *App) ExportSitesEncryptedSelected(passphrase string, ids []string) erro
 	}
 	selected := filterSitesByIDs(a.siteMgr.GetAll(), ids)
 	for i := range selected {
-		if pwd, kerr := a.keyringMgr.Get(selected[i].ID); kerr == nil && pwd != "" {
+		pwd, kerr := a.vault.Get(selected[i].ID)
+		if kerr == vault.ErrLocked {
+			return kerr
+		}
+		if kerr == nil && pwd != "" {
 			selected[i].Password = pwd
 		}
 	}
@@ -474,7 +509,7 @@ func (a *App) DoImportSites(path, passphrase string) (int, error) {
 			continue
 		}
 		if password != "" && needsKeyring(string(s.AuthType)) {
-			_ = a.keyringMgr.Set(created.ID, password)
+			_ = a.vault.Set(created.ID, password)
 		}
 		count++
 	}
@@ -483,13 +518,16 @@ func (a *App) DoImportSites(path, passphrase string) (int, error) {
 
 // ─── Connection ───────────────────────────────────────────────────────────────
 
-func (a *App) buildSiteConfig(site sites.Site, password string) connection.Config {
+func (a *App) buildSiteConfig(site sites.Site, password string) (connection.Config, error) {
 	if password == "" {
 		if site.Password != "" {
 			// Password already populated (e.g. during migration before keyring save)
 			password = site.Password
 		} else {
-			password, _ = a.keyringMgr.Get(site.ID)
+			var err error
+			if password, err = a.vault.Get(site.ID); err == vault.ErrLocked {
+				return connection.Config{}, err
+			}
 		}
 	}
 	return connection.Config{
@@ -502,7 +540,7 @@ func (a *App) buildSiteConfig(site sites.Site, password string) connection.Confi
 		AuthType:   connection.AuthType(site.AuthType),
 		SSHKeyPath: site.SSHKeyPath,
 		TimeoutSec: a.appSettings.ConnectionTimeoutSec,
-	}
+	}, nil
 }
 
 func (a *App) connInfoFrom(cfg connection.Config, id, name string) connection.ConnInfo {
@@ -582,7 +620,10 @@ func (a *App) ConnectToSite(siteID string) (connection.ConnInfo, error) {
 	if name == "" {
 		name = site.Host
 	}
-	cfg := a.buildSiteConfig(site, "")
+	cfg, err := a.buildSiteConfig(site, "")
+	if err != nil {
+		return connection.ConnInfo{}, err
+	}
 	a.forgetOpenedFiles(a.connMgr.ActiveID())
 	id, err := a.connectReplacing(cfg, name)
 	if err != nil {
@@ -601,7 +642,10 @@ func (a *App) ConnectWithPassword(siteID, password string) (connection.ConnInfo,
 	if name == "" {
 		name = site.Host
 	}
-	cfg := a.buildSiteConfig(site, password)
+	cfg, err := a.buildSiteConfig(site, password)
+	if err != nil {
+		return connection.ConnInfo{}, err
+	}
 	cfg.AuthType = connection.AuthPassword
 	a.forgetOpenedFiles(a.connMgr.ActiveID())
 	id, err := a.connectReplacing(cfg, name)
@@ -635,7 +679,10 @@ func (a *App) ConnectToSiteAdditional(siteID, overridePassword string) (connecti
 	if name == "" {
 		name = site.Host
 	}
-	cfg := a.buildSiteConfig(site, overridePassword)
+	cfg, err := a.buildSiteConfig(site, overridePassword)
+	if err != nil {
+		return connection.ConnInfo{}, err
+	}
 	if overridePassword != "" {
 		cfg.AuthType = connection.AuthPassword
 	}

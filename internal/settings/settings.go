@@ -70,6 +70,11 @@ type Settings struct {
 	// Sort file names character by character like FileZilla (dot names,
 	// then UPPER CASE, then lower case) instead of the explorer order.
 	CaseSensitiveSort bool `json:"caseSensitiveSort"`
+	// Master password: lock after this much inactivity (v1.8.1). 0 = never.
+	// AutoLockUnit "minutes" or "hours". Only used when the master password
+	// is on (its own state lives in security.json, never in this file).
+	AutoLockValue int    `json:"autoLockValue"`
+	AutoLockUnit  string `json:"autoLockUnit"`
 }
 
 func Default() *Settings {
@@ -104,6 +109,7 @@ func Default() *Settings {
 		SearchIndexAsked:               false,
 		CheckUpdates:                   true,
 		CompareBy:                      "size",
+		AutoLockUnit:                   "minutes",
 	}
 }
 
@@ -144,6 +150,12 @@ func Load() (*Settings, error) {
 	}
 	if s.NotificationVolume < 0 || s.NotificationVolume > 100 {
 		s.NotificationVolume = Default().NotificationVolume
+	}
+	if s.AutoLockValue < 0 || s.AutoLockValue > 9999 {
+		s.AutoLockValue = 0
+	}
+	if s.AutoLockUnit != "minutes" && s.AutoLockUnit != "hours" {
+		s.AutoLockUnit = "minutes"
 	}
 	if s.AccentGradientAngle < 0 || s.AccentGradientAngle > 360 {
 		s.AccentGradientAngle = Default().AccentGradientAngle

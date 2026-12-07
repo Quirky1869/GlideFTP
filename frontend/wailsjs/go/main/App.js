@@ -34,6 +34,10 @@ export function CancelTransfer(arg1) {
   return window['go']['main']['App']['CancelTransfer'](arg1);
 }
 
+export function ChangeMasterPassword(arg1, arg2) {
+  return window['go']['main']['App']['ChangeMasterPassword'](arg1, arg2);
+}
+
 export function CheckForUpdate() {
   return window['go']['main']['App']['CheckForUpdate']();
 }
@@ -90,12 +94,20 @@ export function DirSize(arg1, arg2, arg3) {
   return window['go']['main']['App']['DirSize'](arg1, arg2, arg3);
 }
 
+export function DisableMasterPassword(arg1) {
+  return window['go']['main']['App']['DisableMasterPassword'](arg1);
+}
+
 export function Disconnect() {
   return window['go']['main']['App']['Disconnect']();
 }
 
 export function DoImportSites(arg1, arg2) {
   return window['go']['main']['App']['DoImportSites'](arg1, arg2);
+}
+
+export function EnableMasterPassword(arg1) {
+  return window['go']['main']['App']['EnableMasterPassword'](arg1);
 }
 
 export function ExpandLocalPath(arg1) {
@@ -174,6 +186,10 @@ export function GetSearchIndexInfo() {
   return window['go']['main']['App']['GetSearchIndexInfo']();
 }
 
+export function GetSecurityStatus() {
+  return window['go']['main']['App']['GetSecurityStatus']();
+}
+
 export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
@@ -224,6 +240,10 @@ export function LocalRename(arg1, arg2) {
 
 export function LocalSearch(arg1, arg2, arg3) {
   return window['go']['main']['App']['LocalSearch'](arg1, arg2, arg3);
+}
+
+export function Lock() {
+  return window['go']['main']['App']['Lock']();
 }
 
 export function OpenContainingFolder(arg1) {
@@ -318,6 +338,10 @@ export function ReorderSites(arg1) {
   return window['go']['main']['App']['ReorderSites'](arg1);
 }
 
+export function ResetMasterPassword() {
+  return window['go']['main']['App']['ResetMasterPassword']();
+}
+
 export function ResumePausedTransfers(arg1) {
   return window['go']['main']['App']['ResumePausedTransfers'](arg1);
 }
@@ -356,6 +380,10 @@ export function SwitchConnection(arg1) {
 
 export function TestConnection(arg1) {
   return window['go']['main']['App']['TestConnection'](arg1);
+}
+
+export function Unlock(arg1) {
+  return window['go']['main']['App']['Unlock'](arg1);
 }
 
 export function UnsentOpenedFileCount() {

@@ -43,6 +43,8 @@
   import { releaseNotes, closeReleaseNotes } from './stores/releaseNotes.js';
   import { checkForUpdateAtStartup } from './stores/update.js';
   import { notification, closeNotify } from './stores/notify.js';
+  import LockScreen from './components/LockScreen.svelte';
+  import { security, refreshSecurity, startSecurityWatch } from './stores/security.js';
 
   let showSettings = false;
   let showSiteManager = false;
@@ -74,6 +76,10 @@
   }
 
   onMount(async () => {
+    // Master password (v1.8.1): read first, the lock screen covers the app
+    // until it is known (and until unlocked when it is on).
+    refreshSecurity();
+    startSecurityWatch();
     const s = await loadSettings();
     // First launch on this device: explain the (opt-in) search index once.
     if (s && !s.searchIndexAsked) showSearchIndexIntro = true;
@@ -106,6 +112,8 @@
   }
 
   function handleKeydown(e) {
+    // Locked: no shortcut at all (LockScreen handles its own keys).
+    if (!$security.loaded || $security.locked) return;
     if (e.key === 'Escape') {
       if ($notification) { closeNotify(); return; }
       if ($queueDoneCountdown) { cancelCountdown(); return; }
@@ -358,6 +366,10 @@
   <QueueDoneCountdown />
   <SyncMissingModal />
   <NotifyModal />
+
+  {#if !$security.loaded || $security.locked}
+    <LockScreen />
+  {/if}
   <WindowSizeOverlay />
   <OpenedFileModal />
   {#if showSearchIndexIntro}
