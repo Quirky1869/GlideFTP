@@ -1,0 +1,46 @@
+name: Publish issues
+
+# Manual only: Actions tab -> "Publish issues" -> Run workflow.
+# Reads issues-to-github.txt and creates (then closes, with the solution as
+# comment) every entry whose title is not on GitHub yet.
+on:
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Dry run (only show what would be created)"
+        type: boolean
+        default: true
+      only:
+        description: "Only these entries, e.g. 126-130 or 131 (empty = all)"
+        type: string
+        default: ""
+      allow_mismatch:
+        description: "Create even if the GitHub number differs from the entry's #N"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: publish-issues
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Publish issues
+        env:
+          # Optional repo secret ISSUES_TOKEN (PAT with Issues: write) makes the
+          # issues appear as created by you; otherwise github-actions[bot].
+          GITHUB_TOKEN: ${{ secrets.ISSUES_TOKEN || secrets.GITHUB_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          ISSUES_FILE: issues-to-github.txt
+          DRY_RUN: ${{ inputs.dry_run }}
+          ONLY: ${{ inputs.only }}
+          ALLOW_MISMATCH: ${{ inputs.allow_mismatch }}
+        run: python3 .github/scripts/publish_issues.py

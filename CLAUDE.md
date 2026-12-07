@@ -9,7 +9,7 @@ GlideFTP is a desktop FTP/SFTP client built with Go + Wails v2 + Svelte. Fully i
 UI reference sketch in `_images/exemple.png`. The original French design spec (`prompt-glideftp`) was removed from the repo in commit `af4095f` - no longer present, don't reference it as an existing file.
 
 **Project tracking files** (keep in sync after each session):
-- `issues-to-github.txt` - detailed technical write-up of every issue (title, labels, description, solution). Currently covers #1-#152. Add new entries after each fix.
+- `issues-to-github.txt` - detailed technical write-up of every issue (title, labels, description, solution). Since 2026-12-07 it only keeps #124 onwards (#1-#123 are in git history). Add new entries after each fix, each separated by a `---` line. Published to GitHub Issues by the **manual** workflow `.github/workflows/issues.yml` (Actions > "Publish issues" > Run workflow; `dry_run` on by default, `only` range e.g. `150-152`, `allow_mismatch`) running `.github/scripts/publish_issues.py` (stdlib Python): skips entries whose title already exists on GitHub, creates the issue (body = Description, labels created if missing, `wont-fix` → `wontfix`), posts the Solution as comment, closes it (completed / not planned for wontfix). It stops if the next GitHub number ≠ the entry's `#N` (texts reference each other by number). Optional repo secret `ISSUES_TOKEN` (PAT, Issues: write) so issues are authored by the user instead of github-actions[bot].
 
 Issue screenshots are stored in `./_images/issues/v{version}/` where `{version}` is the current app version. Example: for v1.7.5 in progress, screenshots are in `./_images/issues/v1.7.5/`. Always use the versioned subfolder matching the active release when referencing or looking up issue images.
 
@@ -93,6 +93,8 @@ cd frontend && npm install && npm run build
 > on this setup - it only probes the legacy 4.0 package (`webkit2gtk`); with `webkit2gtk-4.1` installed
 > the build works fine (`pkg-config --modversion webkit2gtk-4.1` confirms). Do NOT install `webkit2gtk` as
 > doctor suggests. Go 1.27 builds the project fine (`go.mod` requires >= 1.25).
+
+> **Browser debugging:** `wails dev -tags webkit2_41` also serves the frontend at `http://localhost:34115` (URL printed as "Using DevServer URL"). Opened in Firefox/Chrome it talks to the same Go backend (real connections, transfers, settings) as long as `wails dev` and its window are running, with hot reload and full F12 devtools - handy to tune CSS live. It is **not** WebKitGTK: always confirm the final look in the real GlideFTP window. Wails has no visual (drag-and-drop) UI editor; the user's workflow is screenshot + description → Claude codes it.
 
 > **Note:** `wails` must be on PATH - install with `go install github.com/wailsapp/wails/v2/cmd/wails@latest` then `export PATH="$PATH:$(go env GOPATH)/bin"`.
 > Windows builds use WebView2 (built into Windows 10/11) - do NOT add `-tags webkit2_41` for Windows.
