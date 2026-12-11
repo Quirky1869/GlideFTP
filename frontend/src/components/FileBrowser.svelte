@@ -974,8 +974,25 @@
       newItemError = $t('newFolderFailed').replace('{error}', e?.message || String(e));
       return;
     }
+    const name = newFolderName; // as sent to onMkDir
     closeNewItem();
     try { await refreshAfterCreate(targetPath); } catch {}
+    selectCreatedFolder(targetPath, name);
+  }
+
+  // The new folder gets the selection and the panel the focus, so a second
+  // Enter opens it (list view of the shown folder only: tree / search results
+  // keep their own selection).
+  async function selectCreatedFolder(targetPath, name) {
+    if (targetPath !== path || treeMode || showSearchResults) return;
+    await tick();
+    const found = entries.find(e => e.isDir && (e.name === name || e.name === name.trim()));
+    if (!found) return;
+    parentFocused = false;
+    selected = [found];
+    await tick();
+    fileListEl?.querySelector('.file-row.selected')?.scrollIntoView({ block: 'nearest' });
+    panelEl?.focus({ preventScroll: true });
   }
 
   // New text file: ".txt" is added when the name has no extension, an existing
@@ -1901,7 +1918,11 @@
         placeholder={newItemKind === 'file' ? $t('newTextFilePlaceholder') : $t('newFolder')}
         autofocus
         on:input={() => newItemError = ''}
-        on:keydown={(e) => { if (e.key === 'Enter') handleNewFolder(); if (e.key === 'Escape') closeNewItem(); }}
+        on:keydown={(e) => {
+          // stopPropagation: the panel's own Enter would open the selected folder
+          if (e.key === 'Enter') { e.stopPropagation(); handleNewFolder(); }
+          if (e.key === 'Escape') { e.stopPropagation(); closeNewItem(); }
+        }}
       />
       <button on:click={handleNewFolder} disabled={!!newItemDup}>{$t('save')}</button>
       <button on:click={closeNewItem}>{$t('cancel')}</button>
@@ -2310,13 +2331,13 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
         {$t('rename')}
       </button>
-      <button on:click={() => { const ents = selected.some(s => s.path === contextEntry?.path) ? selected : [contextEntry]; closeContext(); transferEntries(ents); }}>
+      <button class="accent" on:click={() => { const ents = selected.some(s => s.path === contextEntry?.path) ? selected : [contextEntry]; closeContext(); transferEntries(ents); }}>
         {#if side === 'local'}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
         {:else}
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
         {/if}
-        {$t('transfer')}
+        <span class="ctx-label">{$t('transfer')}</span>
       </button>
       {#if cmpMarks && !contextFromSearch}
         <button on:click={openSendDiff} disabled={!diffCount} title={diffCount ? null : $t('sendDiffNoneHint')}>
@@ -2956,6 +2977,17 @@
 .context-menu button:disabled { opacity: 0.45; cursor: default; }
 .context-menu button svg { width: 14px; height: 14px; flex-shrink: 0; }
 .context-menu button.danger { color: var(--danger); }
+/* Transfer = the main action of the menu: accent colour (icon solid, label in
+   gradient text when the gradient accent is on - never on the button itself,
+   -webkit-text-fill-color would hide the SVG). */
+.context-menu button.accent { color: var(--accent); font-weight: 600; }
+.context-menu button.accent:hover { background: var(--accent-subtle-bg); }
+:global(html[data-accent-gradient]) .context-menu button.accent .ctx-label {
+  background: var(--accent-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
 .menu-sep { border: none; border-top: 1px solid var(--border); margin: 3px 0; }
 
 /* ── Delete confirmation ── */

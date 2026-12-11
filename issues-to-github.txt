@@ -1311,3 +1311,68 @@ locked can only be reopened after unlocking. README: "Master password"
 section (+ security.json in the uninstall tables).
 
 ---
+#158
+Title: [UX] Right-click menu: "Transfer" stands out in the accent colour
+Labels: enhancement, ui
+Version fixed: v1.8.1
+Description:
+In the right-click menu of a file or folder, "Transfer" looked like every
+other entry (Rename, Delete...), although it is the main action. It should
+stand out in the accent colour chosen in Settings.
+
+Solution (closing comment):
+Changed in v1.8.1.
+
+FileBrowser.svelte: the Transfer entry of the context menu (list, tree and
+search results, both panels) gets the class "accent": icon and label in
+var(--accent), semi-bold, hover background var(--accent-subtle-bg). With
+the gradient accent on, the label (wrapped in .ctx-label) is drawn in
+gradient text; the icon stays plain accent (gradient text on the button
+itself would hide the SVG).
+
+---
+#159
+Title: [Bug] "Show the queue" in the queue finished bubble opened the empty Pending tab
+Labels: bug, transfers
+Version fixed: v1.8.1
+Description:
+When the transfer queue is finished, the bubble at the bottom right has a
+"Show the queue" button. It opened the transfer queue on whatever tab was
+shown (usually Pending), which is empty once the queue is finished, instead
+of the tab holding the result: Failed when some transfers failed, Done when
+everything went well.
+
+Solution (closing comment):
+Fixed in v1.8.1.
+
+stores/transfers.js: new queueTabRequest store (null | 'pending' | 'failed'
+| 'done'). QueueDoneBubble.svelte showQueue() sets it from the batch stats
+before opening the queue: failed > 0 → 'failed', else paused > 0 →
+'pending' (paused transfers are listed in the Pending tab), else 'done'.
+TransferQueue.svelte applies the request to activeTab and clears it.
+
+---
+#160
+Title: [UX] New folder: selected after creation, Enter again opens it
+Labels: enhancement, file-browser
+Version fixed: v1.8.1
+Description:
+After creating a folder (name typed, then Enter), nothing was selected and
+the keyboard focus was lost, so opening the new folder needed the mouse.
+The folder just created should be selected with the focus on the panel, so
+that pressing Enter again opens it.
+
+Solution (closing comment):
+Changed in v1.8.1.
+
+FileBrowser.svelte handleNewFolder(): after the folder is created and the
+panel refreshed, selectCreatedFolder() selects it (parent row unfocused),
+scrolls it into view and focuses the panel; the panel's Enter then opens it
+(existing behaviour for one selected folder). Same with the Save button.
+List view of the shown folder only: a folder created in another folder
+(right-clicked folder), in tree view or from search results keeps the
+current selection. The Enter / Escape of the name field no longer bubble to
+the panel (stopPropagation), so that Enter can't also open a folder that
+was selected before.
+
+---

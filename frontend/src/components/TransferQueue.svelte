@@ -1,6 +1,6 @@
 <script>
   import { t } from '../i18n/index.js';
-  import { transfers, cancelTransfer, cancelAllTransfers, retryTransfer, abandonTransfer, clearTransfers, removeTransfer, formatBytes, progressPct, queueVisible, accountKey, resumeBannerDismissed } from '../stores/transfers.js';
+  import { transfers, cancelTransfer, cancelAllTransfers, retryTransfer, abandonTransfer, clearTransfers, removeTransfer, formatBytes, progressPct, queueVisible, queueTabRequest, accountKey, resumeBannerDismissed } from '../stores/transfers.js';
   import { connections } from '../stores/connection.js';
   import { notify } from '../stores/notify.js';
   import { settings, saveSettings } from '../stores/settings.js';
@@ -8,6 +8,8 @@
   import { trapFocus } from '../utils/focusTrap.js';
 
   let activeTab = 'pending';
+  // Asked from outside (queue finished bubble): open that tab once.
+  $: if ($queueTabRequest) { activeTab = $queueTabRequest; queueTabRequest.set(null); }
   let queueHeight = 220;
   let resizing = false;
   let startY = 0;

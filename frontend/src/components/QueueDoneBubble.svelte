@@ -4,13 +4,17 @@
   // menu). Framed with the accent colour (or gradient).
   import { t } from '../i18n/index.js';
   import { queueDoneBubble, closeQueueDoneBubble } from '../stores/queueDone.js';
-  import { queueVisible } from '../stores/transfers.js';
+  import { queueVisible, queueTabRequest } from '../stores/transfers.js';
   import { queueStatsText } from '../utils/queueStats.js';
 
   $: b = $queueDoneBubble;
   $: problems = b && (b.failed > 0 || b.paused > 0);
 
+  // The pending tab is empty once the queue is finished: open the tab that
+  // holds this batch's result instead (failures first, paused jobs are
+  // listed in the pending tab, otherwise the done tab).
   function showQueue() {
+    queueTabRequest.set(b.failed > 0 ? 'failed' : b.paused > 0 ? 'pending' : 'done');
     queueVisible.set(true);
     closeQueueDoneBubble();
   }

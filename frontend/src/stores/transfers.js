@@ -6,6 +6,10 @@ import { queueFinished } from './queueDone.js';
 
 export const transfers = writable([]);
 export const queueVisible = writable(false);
+// Tab the queue should show next ('pending' | 'failed' | 'done'), set by the
+// "queue finished" bubble's "Show the queue"; TransferQueue applies it then
+// clears it (null).
+export const queueTabRequest = writable(null);
 export const completedTransfer = writable(null);
 // Connection ids whose "Resume N paused transfers?" bar was put off ("Later").
 // Resuming one paused transfer by hand clears it, so the bar comes back for
