@@ -1441,3 +1441,29 @@ a repeat within 40 ms (sent by some systems) does not count as a release.
 Keyboard only: the right-click "Delete" keeps the dialog.
 
 ---
+#163
+Title: [UX] Settings Interface section split into three tabs
+Labels: enhancement, settings
+Version fixed: v1.8.1
+Description:
+The Interface section of Settings had grown to 14 rows (connection panel
+shadow, file panel options, delete options, date format, window size...),
+too long to find a setting at a glance.
+
+Solution (closing comment):
+Changed in v1.8.1.
+
+SettingsPanel.svelte: a tab bar (.sub-tabs, accent background on the active
+tab, last tab remembered in localStorage glideftp_settings_interface_tab)
+above the section card, three tabs:
+- Display: connection panel shadow, date format (+ advanced format).
+- Files: show hidden files, case-sensitive sort, double-click "..",
+  confirm before deleting, hold Delete to delete (+ hold time).
+- Window: open maximized, window size, use the current size, size badge
+  while resizing, close "Manage sites" by clicking outside.
+Rows that depend on the one above (hold time, window size, current size)
+are indented (.sub-row). Width and height are now one
+"Window size" row (W × H px, typed values kept inside 800-3840 / 600-2160,
+one reset button for both). No setting was added or removed.
+
+---
