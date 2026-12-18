@@ -40,6 +40,7 @@
   import { toggleCompare } from './stores/compare.js';
   import { transferGuard, answerTransferGuard, askQuitWithTransfers } from './stores/transferGuard.js';
   import ReleaseNotesModal from './components/ReleaseNotesModal.svelte';
+  import ShortcutsModal from './components/ShortcutsModal.svelte';
   import { releaseNotes, closeReleaseNotes } from './stores/releaseNotes.js';
   import { checkForUpdateAtStartup } from './stores/update.js';
   import { notification, closeNotify } from './stores/notify.js';
@@ -47,6 +48,7 @@
   import { security, refreshSecurity, startSecurityWatch } from './stores/security.js';
 
   let showSettings = false;
+  let showShortcuts = false; // keyboard shortcuts window (F1)
   let showSiteManager = false;
   let siteManagerInitialId = null;
   $: if (!showSiteManager) siteManagerInitialId = null;
@@ -114,12 +116,19 @@
   function handleKeydown(e) {
     // Locked: no shortcut at all (LockScreen handles its own keys).
     if (!$security.loaded || $security.locked) return;
+    // F1 = keyboard shortcuts window, wherever the focus is
+    if (e.key === 'F1') {
+      e.preventDefault();
+      showShortcuts = !showShortcuts;
+      return;
+    }
     if (e.key === 'Escape') {
       if ($notification) { closeNotify(); return; }
       if ($queueDoneCountdown) { cancelCountdown(); return; }
       if ($transferGuard) { answerTransferGuard('cancel'); return; }
       if ($syncPrompt) { answerSyncPrompt('cancel'); return; }
       if ($releaseNotes) { closeReleaseNotes(); return; }
+      if (showShortcuts) { showShortcuts = false; return; }
       showSettings = false;
       showSiteManager = false;
       return;
@@ -133,7 +142,7 @@
     if (ctrl && !e.shiftKey && !e.altKey && (k === 'o' || k === 'y')) {
       // [role="dialog"]: a panel's own window (e.g. "Envoyer les différences").
       const typing = e.target?.closest?.('input, textarea, select, [role="dialog"]');
-      const overlay = showSettings || showSiteManager || $notification || $transferGuard || $syncPrompt || $releaseNotes || $queueDoneCountdown;
+      const overlay = showShortcuts || showSettings || showSiteManager || $notification || $transferGuard || $syncPrompt || $releaseNotes || $queueDoneCountdown;
       if (isConnected && !typing && !overlay) {
         e.preventDefault();
         if (k === 'o') toggleCompare();
@@ -207,6 +216,15 @@
   <div class="topbar">
     <div class="topbar-left">
       <span class="app-logo">GlideFTP</span>
+      <button
+        class="topbar-btn shortcuts-btn"
+        class:active={showShortcuts}
+        on:click={() => showShortcuts = !showShortcuts}
+        title={$t('shortcutsButton')}
+        aria-label={$t('shortcutsButton')}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M10 13h4M8 16h8"/></svg>
+      </button>
     </div>
     <div class="topbar-center">
       {#if isConnected}
@@ -360,6 +378,9 @@
     <SiteManager initialSiteId={siteManagerInitialId} onClose={() => showSiteManager = false} />
   {/if}
 
+  {#if showShortcuts}
+    <ShortcutsModal onClose={() => showShortcuts = false} />
+  {/if}
   <ReleaseNotesModal />
   <TransferGuardModal />
   <QueueDoneBubble />
@@ -486,6 +507,8 @@
   gap: 4px;
   flex-shrink: 0;
 }
+
+.shortcuts-btn { margin-left: 8px; padding: 5px 6px; }
 
 .app-logo {
   font-size: 15px;

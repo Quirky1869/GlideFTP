@@ -1487,3 +1487,26 @@ click on a folder opens it and clears the selection, so a key never acts on
 a file clicked before.
 
 ---
+#165
+Title: [UX] Keyboard shortcuts window (F1)
+Labels: enhancement
+Version fixed: v1.8.1
+Description:
+GlideFTP has many keyboard shortcuts and mouse gestures (Ctrl+O, Ctrl+Y,
+F5, Ctrl+Shift+N, hold Delete...) but no place listing them: they could only
+be found in tooltips or by chance.
+
+Solution (closing comment):
+Changed in v1.8.1.
+
+ShortcutsModal.svelte: centred window (accent frame, z-index 4800) listing
+every shortcut by group (Navigation, Files, Panels, Application, Mouse) as
+key chips + description, two balanced columns. The list lives in
+utils/shortcuts.js (tokens "kXxx" = translated key names: Entrée/Enter,
+Suppr/Delete, Maj/Shift...). Opened by F1 (anywhere, not while locked) or
+the keyboard button right of the GlideFTP logo (tooltip "Keyboard
+shortcuts (F1)"); closed by F1, Escape (after a notification / release
+notes on top of it), the ✕ at its top right or a click outside.
+Ctrl+O / Ctrl+Y do nothing while it is open.
+
+---

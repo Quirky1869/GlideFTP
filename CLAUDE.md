@@ -223,6 +223,7 @@ GlideFTP/
         ├── UpdateBanner.svelte     # v1.8.0 #125 - "new version available" bar, in #app-root's flex column between .main-content and TransferQueue (above the queue, under the fixed overlays)
         ├── ReleaseNotesModal.svelte # v1.8.0 #133 - release notes window (z-index 4900), opened by stores/releaseNotes.js openReleaseNotes(version); utils/releaseNotes.js keeps the app language's part and renders the Markdown subset (escaped first); header has a "Voir sur GitHub" button with an up-right arrow (v1.8.1 #153, shown once the notes are loaded) opening `releases/tag/v{version}` via `openUpdateLink`
         ├── NotifyModal.svelte      # Global themed popup (accent border, no icon, large bold message) - mounted once in App.svelte, replaces native alert() everywhere
+        ├── ShortcutsModal.svelte   # v1.8.1 #165 - keyboard shortcuts window: F1 (App.svelte handleKeydown, not while locked) or the keyboard button right of the logo (`showShortcuts`); closes on F1 / Escape / ✕ top right / backdrop (the user refused a back arrow). List = `utils/shortcuts.js` (SHORTCUT_GROUPS; `kXxx` tokens = translated key names) - **any new shortcut or gesture must be added there**
         ├── LockScreen.svelte       # v1.8.1 #157 - opaque lock screen (z-index 9000), unlock + "forgot" reset
         ├── MasterPasswordModal.svelte # v1.8.1 #157 - Settings > Sécurité: turn on / change / turn off the master password (one component for the 3 modes; an eye button inside each password field, like LockScreen - never a shared "show passwords" link, user's choice)
         ├── PlacesList.svelte       # v1.8.1 #161 - usual folders (home, Desktop... real XDG / known-folder paths) + drives / mounted disks, under the local path bar (FileBrowser `showPlaces`, until something is typed) and Settings "Default local directory" (fixed position, the card clips overflow); parent drives the keyboard (`highlighted`, `onPick`)
@@ -475,7 +476,6 @@ En fin de file d'attente, quand GlideFTP est réduit ou en arrière-plan. Tu ava
 - **Somme de contrôle après transfert**, en option : sur les serveurs SFTP qui le permettent, vérifier que le fichier reçu est identique à l'original.
 - **Planifier une file d'attente** : la lancer à une heure donnée, par exemple la nuit.
 - **Ordre de la file d'attente** : glisser un transfert en tête de liste.
-- **Aide-mémoire des raccourcis** : une fenêtre ouverte par `?` ou F1 qui liste tous les raccourcis. Il y en a maintenant beaucoup (Ctrl+O, Ctrl+Y, F5, Ctrl+Shift+N, Suppr maintenu...).
 - **Mode portable sur Windows** : les paramètres sont rangés à côté du `.exe` pour l'emporter sur une clé USB.
 
 ### 🔧 Technique et maintenance (invisible pour l'utilisateur)
