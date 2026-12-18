@@ -1,7 +1,9 @@
 <script>
-  import { onDestroy } from 'svelte';
+  import { onDestroy, setContext } from 'svelte';
   import { openReleaseNotes } from '../stores/releaseNotes.js';
   import { t, locale } from '../i18n/index.js';
+  import SettingRow from './SettingRow.svelte';
+  import HintButton from './HintButton.svelte';
   import { settings, saveSettings, gradientAngle } from '../stores/settings.js';
   import { BrowseLocalDir, ExportSettings, ImportSettings, GetSearchIndexInfo, ClearSearchIndex, ChooseCustomSound, InstallCustomSound, RemoveCustomSound, GetAppVersion, GetLocalPlaces } from '../../wailsjs/go/main/App.js';
   import SearchIndexModal from './SearchIndexModal.svelte';
@@ -375,6 +377,9 @@
     holdToDeleteSeconds: 2,
   };
 
+  // SettingRow / HintButton (every row of the panel) use these
+  setContext('settings', { openHint, closeHint, resetSetting, toggle, DEFAULTS });
+
   // ── Interface section split into tabs (v1.8.1 #163), last one remembered ──
   const INTERFACE_TABS = [
     { id: 'display', label: 'interfaceTabDisplay' },
@@ -619,8 +624,7 @@
     <section>
       <h3>{$t('appearance')}</h3>
       <div class="card">
-        <div class="setting-row">
-          <label>{$t('theme')} <button class="reset-btn" hidden={form.theme === DEFAULTS.theme} on:click|stopPropagation={() => resetSetting('theme')} title={$t('resetToDefault')}>↺</button></label>
+        <SettingRow setting="theme" hint={false} value={form.theme}>
           <div class="toggle-group">
             <button class="toggle-btn" class:active={form.theme === 'dark'} on:click={() => form = { ...form, theme: 'dark' }}>
               <svg class="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
@@ -631,9 +635,8 @@
               {$t('themeLight')}
             </button>
           </div>
-        </div>
-        <div class="setting-row">
-          <label>{$t('language')} <button class="reset-btn" hidden={form.language === DEFAULTS.language} on:click|stopPropagation={() => resetSetting('language')} title={$t('resetToDefault')}>↺</button></label>
+        </SettingRow>
+        <SettingRow setting="language" hint={false} value={form.language}>
           <div class="toggle-group">
             <button class="toggle-btn" class:active={form.language === 'en'} on:click={() => form = { ...form, language: 'en' }}>
               🇬🇧 English
@@ -642,9 +645,8 @@
               🇫🇷 Français
             </button>
           </div>
-        </div>
-        <div class="setting-row">
-          <label>{$t('accentColor')}</label>
+        </SettingRow>
+        <SettingRow label="accentColor" hint={false}>
           <div class="color-row">
             {#if form.accentGradient}
               <div class="color-swatch" style="background: linear-gradient({gradientAngle(form.accentGradientAngle)}deg, {form.accentColor || '#5B8AF5'}, {form.accentColor2 || '#C15BF5'})"></div>
@@ -658,7 +660,7 @@
               {$t('accentColor')}
             </button>
           </div>
-        </div>
+        </SettingRow>
       </div>
     </section>
 
@@ -666,24 +668,21 @@
     <section>
       <h3>{$t('transfers')}</h3>
       <div class="card">
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('maxConcurrent')} <button type="button" class="help-btn hint-btn" aria-label={$t('maxConcurrentHint')} on:mouseenter={(e) => openHint(e, 'maxConcurrentHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'maxConcurrentHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.maxConcurrentTransfers === DEFAULTS.maxConcurrentTransfers} on:click|stopPropagation={() => resetSetting('maxConcurrentTransfers')} title={$t('resetToDefault')}>↺</button></label>
+        <SettingRow setting="maxConcurrentTransfers" label="maxConcurrent" value={form.maxConcurrentTransfers}>
           <div class="num-input">
             <button class="num-btn" on:click={() => step('maxConcurrentTransfers', -1, 1, 10)}>−</button>
             <input type="number" bind:value={form.maxConcurrentTransfers} min="1" max="10" />
             <button class="num-btn" on:click={() => step('maxConcurrentTransfers', 1, 1, 10)}>+</button>
           </div>
-        </div>
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('transferSpeedLimit')} <button type="button" class="help-btn hint-btn" aria-label={$t('transferSpeedLimitHint')} on:mouseenter={(e) => openHint(e, 'transferSpeedLimitHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'transferSpeedLimitHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.maxTransferSpeedKBps === DEFAULTS.maxTransferSpeedKBps} on:click|stopPropagation={() => resetSetting('maxTransferSpeedKBps')} title={$t('resetToDefault')}>↺</button></label>
+        </SettingRow>
+        <SettingRow setting="maxTransferSpeedKBps" label="transferSpeedLimit" value={form.maxTransferSpeedKBps}>
           <div class="num-input">
             <button class="num-btn" on:click={() => step('maxTransferSpeedKBps', -100, 0, 100000)}>−</button>
             <input type="number" bind:value={form.maxTransferSpeedKBps} min="0" max="100000" style="width: 80px" />
             <button class="num-btn" on:click={() => step('maxTransferSpeedKBps', 100, 0, 100000)}>+</button>
           </div>
-        </div>
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('defaultLocalDir')} <button type="button" class="help-btn hint-btn" aria-label={$t('defaultLocalDirHint')} on:mouseenter={(e) => openHint(e, 'defaultLocalDirHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'defaultLocalDirHint')} on:blur={closeHint}>?</button></label>
+        </SettingRow>
+        <SettingRow label="defaultLocalDir">
           <div class="input-with-btn">
             <input
               type="text"
@@ -701,7 +700,7 @@
             {/if}
             <button class="browse-btn" on:click={browseDir}>…</button>
           </div>
-        </div>
+        </SettingRow>
       </div>
     </section>
 
@@ -709,19 +708,9 @@
     <section>
       <h3>{$t('notifications')}</h3>
       <div class="card">
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('notificationSoundEnabled')} <button type="button" class="help-btn hint-btn" aria-label={$t('notificationSoundEnabledHint')} on:mouseenter={(e) => openHint(e, 'notificationSoundEnabledHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'notificationSoundEnabledHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.notificationSoundEnabled === DEFAULTS.notificationSoundEnabled} on:click|stopPropagation={() => resetSetting('notificationSoundEnabled')} title={$t('resetToDefault')}>↺</button></label>
-          <button
-            type="button"
-            class="sw"
-            class:on={form.notificationSoundEnabled}
-            on:click={() => toggle('notificationSoundEnabled')}
-            aria-pressed={form.notificationSoundEnabled}
-          ><span class="sw-knob"></span></button>
-        </div>
+        <SettingRow setting="notificationSoundEnabled" value={form.notificationSoundEnabled} toggle />
         {#if form.notificationSoundEnabled}
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('notificationSound')} <button type="button" class="help-btn hint-btn" aria-label={$t('notificationSoundHint')} on:mouseenter={(e) => openHint(e, 'notificationSoundHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'notificationSoundHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.notificationSound === DEFAULTS.notificationSound} on:click|stopPropagation={() => resetSetting('notificationSound')} title={$t('resetToDefault')}>↺</button></label>
+          <SettingRow setting="notificationSound" value={form.notificationSound}>
             <div class="sound-row">
               <select bind:value={form.notificationSound}>
                 {#each sortedSounds as sound (sound.id)}
@@ -776,9 +765,8 @@
                 </button>
               {/if}
             </div>
-          </div>
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('notificationVolume')} <button type="button" class="help-btn hint-btn" aria-label={$t('notificationVolumeHint')} on:mouseenter={(e) => openHint(e, 'notificationVolumeHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'notificationVolumeHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.notificationVolume === DEFAULTS.notificationVolume && !form.notificationMuted} on:click|stopPropagation={() => resetSetting('notificationVolume')} title={$t('resetToDefault')}>↺</button></label>
+          </SettingRow>
+          <SettingRow setting="notificationVolume" value={form.notificationVolume} changed={form.notificationVolume !== DEFAULTS.notificationVolume || form.notificationMuted}>
             <div class="volume-row">
               <button
                 type="button"
@@ -822,18 +810,9 @@
                 <button type="button" class="volume-value" on:click={startVolumeEdit} title={$t('volumeTypeValue')}>{form.notificationVolume} %</button>
               {/if}
             </div>
-          </div>
+          </SettingRow>
         {/if}
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('queueDoneBubbleSetting')} <button type="button" class="help-btn hint-btn" aria-label={$t('queueDoneBubbleSettingHint')} on:mouseenter={(e) => openHint(e, 'queueDoneBubbleSettingHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'queueDoneBubbleSettingHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.queueDoneBubble === DEFAULTS.queueDoneBubble} on:click|stopPropagation={() => resetSetting('queueDoneBubble')} title={$t('resetToDefault')}>↺</button></label>
-          <button
-            type="button"
-            class="sw"
-            class:on={form.queueDoneBubble}
-            on:click={() => toggle('queueDoneBubble')}
-            aria-pressed={form.queueDoneBubble}
-          ><span class="sw-knob"></span></button>
-        </div>
+        <SettingRow setting="queueDoneBubble" label="queueDoneBubbleSetting" value={form.queueDoneBubble} toggle />
       </div>
     </section>
 
@@ -841,31 +820,27 @@
     <section>
       <h3>{$t('connection')}</h3>
       <div class="card">
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('defaultPort')} <button type="button" class="help-btn hint-btn" aria-label={$t('defaultPortHint')} on:mouseenter={(e) => openHint(e, 'defaultPortHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'defaultPortHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.defaultPort === DEFAULTS.defaultPort} on:click|stopPropagation={() => resetSetting('defaultPort')} title={$t('resetToDefault')}>↺</button></label>
+        <SettingRow setting="defaultPort" value={form.defaultPort}>
           <div class="num-input">
             <button class="num-btn" on:click={() => stepFtpPort(-1)}>−</button>
             <input type="number" bind:value={form.defaultPort} min="1" max="65535" />
             <button class="num-btn" on:click={() => stepFtpPort(1)}>+</button>
           </div>
-        </div>
-        <div class="setting-row">
-          <!-- |self|preventDefault: clicking the text must not "click" the buttons inside -->
-          <label on:click|self|preventDefault>{$t('timeout')} <button type="button" class="help-btn hint-btn" aria-label={$t('timeoutHint')} on:mouseenter={(e) => openHint(e, 'timeoutHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'timeoutHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.connectionTimeoutSec === DEFAULTS.connectionTimeoutSec} on:click|stopPropagation={() => resetSetting('connectionTimeoutSec')} title={$t('resetToDefault')}>↺</button></label>
+        </SettingRow>
+        <SettingRow setting="connectionTimeoutSec" label="timeout" value={form.connectionTimeoutSec}>
           <div class="num-input">
             <button class="num-btn" on:click={() => step('connectionTimeoutSec', -5, 5, 300)}>−</button>
             <input type="number" bind:value={form.connectionTimeoutSec} min="5" max="300" />
             <button class="num-btn" on:click={() => step('connectionTimeoutSec', 5, 5, 300)}>+</button>
           </div>
-        </div>
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('maxConnections')} <button type="button" class="help-btn hint-btn" aria-label={$t('maxConnectionsHint')} on:mouseenter={(e) => openHint(e, 'maxConnectionsHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'maxConnectionsHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.maxConnections === DEFAULTS.maxConnections} on:click|stopPropagation={() => resetSetting('maxConnections')} title={$t('resetToDefault')}>↺</button></label>
+        </SettingRow>
+        <SettingRow setting="maxConnections" value={form.maxConnections}>
           <div class="num-input">
             <button class="num-btn" on:click={() => step('maxConnections', -1, 1, 5)}>−</button>
             <input type="number" bind:value={form.maxConnections} min="1" max="5" />
             <button class="num-btn" on:click={() => step('maxConnections', 1, 1, 5)}>+</button>
           </div>
-        </div>
+        </SettingRow>
       </div>
     </section>
 
@@ -886,18 +861,8 @@
       </div>
       <div class="card">
         {#if interfaceTab === 'display'}
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('connectCardShadow')} <button type="button" class="help-btn hint-btn" aria-label={$t('connectCardShadowHint')} on:mouseenter={(e) => openHint(e, 'connectCardShadowHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'connectCardShadowHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.connectCardShadow === DEFAULTS.connectCardShadow} on:click|stopPropagation={() => resetSetting('connectCardShadow')} title={$t('resetToDefault')}>↺</button></label>
-            <button
-              type="button"
-              class="sw"
-              class:on={form.connectCardShadow}
-              on:click={() => toggle('connectCardShadow')}
-              aria-pressed={form.connectCardShadow}
-            ><span class="sw-knob"></span></button>
-          </div>
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('dateFormat')} <button type="button" class="help-btn hint-btn" aria-label={$t('dateFormatHint')} on:mouseenter={(e) => openHint(e, 'dateFormatHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'dateFormatHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.dateFormat === DEFAULTS.dateFormat} on:click|stopPropagation={() => resetSetting('dateFormat')} title={$t('resetToDefault')}>↺</button></label>
+          <SettingRow setting="connectCardShadow" value={form.connectCardShadow} toggle />
+          <SettingRow setting="dateFormat" value={form.dateFormat}>
             <select class="date-select" value={dateAdvanced ? DATE_ADVANCED : form.dateFormat} on:change={onDatePresetChange} on:focus={() => now = new Date()}>
               {#each DATE_FORMAT_PRESETS as preset}
                 <option value={preset}>
@@ -906,10 +871,9 @@
               {/each}
               <option value={DATE_ADVANCED}>{$t('dateFormatAdvanced')}</option>
             </select>
-          </div>
+          </SettingRow>
           {#if dateAdvanced}
-            <div class="setting-row">
-              <label>{$t('dateFormatCustom')}</label>
+            <SettingRow label="dateFormatCustom" hint={false}>
               <div class="date-custom">
                 <input type="text" bind:value={form.dateFormat} placeholder={DEFAULT_DATE_FORMAT} spellcheck="false" />
                 <button
@@ -922,65 +886,19 @@
                   on:blur={() => showDateTip = false}
                 >i</button>
               </div>
-            </div>
+            </SettingRow>
             <div class="date-preview">
               {$t('dateFormatPreview')} : <strong>{formatDateWith(now, form.dateFormat, $locale) || '-'}</strong>
             </div>
           {/if}
         {:else if interfaceTab === 'files'}
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('showHiddenFiles')} <button type="button" class="help-btn hint-btn" aria-label={$t('showHiddenFilesHint')} on:mouseenter={(e) => openHint(e, 'showHiddenFilesHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'showHiddenFilesHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.showHiddenFiles === DEFAULTS.showHiddenFiles} on:click|stopPropagation={() => resetSetting('showHiddenFiles')} title={$t('resetToDefault')}>↺</button></label>
-            <button
-              type="button"
-              class="sw"
-              class:on={form.showHiddenFiles}
-              on:click={() => toggle('showHiddenFiles')}
-              aria-pressed={form.showHiddenFiles}
-            ><span class="sw-knob"></span></button>
-          </div>
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('caseSensitiveSort')} <button type="button" class="help-btn hint-btn" aria-label={$t('caseSensitiveSortHint')} on:mouseenter={(e) => openHint(e, 'caseSensitiveSortHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'caseSensitiveSortHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.caseSensitiveSort === DEFAULTS.caseSensitiveSort} on:click|stopPropagation={() => resetSetting('caseSensitiveSort')} title={$t('resetToDefault')}>↺</button></label>
-            <button
-              type="button"
-              class="sw"
-              class:on={form.caseSensitiveSort}
-              on:click={() => toggle('caseSensitiveSort')}
-              aria-pressed={form.caseSensitiveSort}
-            ><span class="sw-knob"></span></button>
-          </div>
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('doubleClickNavigateUp')} <button type="button" class="help-btn hint-btn" aria-label={$t('doubleClickNavigateUpHint')} on:mouseenter={(e) => openHint(e, 'doubleClickNavigateUpHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'doubleClickNavigateUpHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.doubleClickNavigateUp === DEFAULTS.doubleClickNavigateUp} on:click|stopPropagation={() => resetSetting('doubleClickNavigateUp')} title={$t('resetToDefault')}>↺</button></label>
-            <button
-              type="button"
-              class="sw"
-              class:on={form.doubleClickNavigateUp}
-              on:click={() => toggle('doubleClickNavigateUp')}
-              aria-pressed={form.doubleClickNavigateUp}
-            ><span class="sw-knob"></span></button>
-          </div>
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('confirmOnDelete')} <button type="button" class="help-btn hint-btn" aria-label={$t('confirmOnDeleteHint')} on:mouseenter={(e) => openHint(e, 'confirmOnDeleteHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'confirmOnDeleteHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.confirmOnDelete === DEFAULTS.confirmOnDelete} on:click|stopPropagation={() => resetSetting('confirmOnDelete')} title={$t('resetToDefault')}>↺</button></label>
-            <button
-              type="button"
-              class="sw"
-              class:on={form.confirmOnDelete}
-              on:click={() => toggle('confirmOnDelete')}
-              aria-pressed={form.confirmOnDelete}
-            ><span class="sw-knob"></span></button>
-          </div>
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('holdToDelete')} <button type="button" class="help-btn hint-btn" aria-label={$t('holdToDeleteHint')} on:mouseenter={(e) => openHint(e, 'holdToDeleteHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'holdToDeleteHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.holdToDelete === DEFAULTS.holdToDelete} on:click|stopPropagation={() => resetSetting('holdToDelete')} title={$t('resetToDefault')}>↺</button></label>
-            <button
-              type="button"
-              class="sw"
-              class:on={form.holdToDelete}
-              on:click={() => toggle('holdToDelete')}
-              aria-pressed={form.holdToDelete}
-            ><span class="sw-knob"></span></button>
-          </div>
+          <SettingRow setting="showHiddenFiles" value={form.showHiddenFiles} toggle />
+          <SettingRow setting="caseSensitiveSort" value={form.caseSensitiveSort} toggle />
+          <SettingRow setting="doubleClickNavigateUp" value={form.doubleClickNavigateUp} toggle />
+          <SettingRow setting="confirmOnDelete" value={form.confirmOnDelete} toggle />
+          <SettingRow setting="holdToDelete" value={form.holdToDelete} toggle />
           {#if form.holdToDelete}
-            <div class="setting-row sub-row">
-              <label on:click|self|preventDefault>{$t('holdToDeleteSeconds')} <button type="button" class="help-btn hint-btn" aria-label={$t('holdToDeleteSecondsHint')} on:mouseenter={(e) => openHint(e, 'holdToDeleteSecondsHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'holdToDeleteSecondsHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.holdToDeleteSeconds === DEFAULTS.holdToDeleteSeconds} on:click|stopPropagation={() => resetSetting('holdToDeleteSeconds')} title={$t('resetToDefault')}>↺</button></label>
+            <SettingRow setting="holdToDeleteSeconds" value={form.holdToDeleteSeconds} sub>
               <div class="num-input">
                 <button class="num-btn" disabled={form.holdToDeleteSeconds <= 1} on:click={() => stepHoldSec(-0.1)}>−</button>
                 <input
@@ -998,55 +916,26 @@
                 />
                 <button class="num-btn" disabled={form.holdToDeleteSeconds >= 3} on:click={() => stepHoldSec(0.1)}>+</button>
               </div>
-            </div>
+            </SettingRow>
           {/if}
         {:else}
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('startMaximized')} <button type="button" class="help-btn hint-btn" aria-label={$t('startMaximizedHint')} on:mouseenter={(e) => openHint(e, 'startMaximizedHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'startMaximizedHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.startMaximized === DEFAULTS.startMaximized} on:click|stopPropagation={() => resetSetting('startMaximized')} title={$t('resetToDefault')}>↺</button></label>
-            <button
-              type="button"
-              class="sw"
-              class:on={form.startMaximized}
-              on:click={() => toggle('startMaximized')}
-              aria-pressed={form.startMaximized}
-            ><span class="sw-knob"></span></button>
-          </div>
-          <div class="setting-row sub-row" class:row-disabled={form.startMaximized}>
-            <label>{$t('windowSize')} <button class="reset-btn" hidden={form.windowWidth === DEFAULTS.windowWidth && form.windowHeight === DEFAULTS.windowHeight} on:click|stopPropagation={() => { resetSetting('windowWidth'); resetSetting('windowHeight'); }} title={$t('resetToDefault')}>↺</button></label>
+          <SettingRow setting="startMaximized" value={form.startMaximized} toggle />
+          <SettingRow label="windowSize" hint={false} changed={form.windowWidth !== DEFAULTS.windowWidth || form.windowHeight !== DEFAULTS.windowHeight} onReset={() => { resetSetting('windowWidth'); resetSetting('windowHeight'); }} sub disabled={form.startMaximized}>
             <div class="size-inputs">
               <input type="number" class="size-input" aria-label={$t('windowWidth')} title={$t('windowWidth')} bind:value={form.windowWidth} min="800" max="3840" disabled={form.startMaximized} on:change={() => clampSize('windowWidth', 800, 3840)} />
               <span class="size-x">×</span>
               <input type="number" class="size-input" aria-label={$t('windowHeight')} title={$t('windowHeight')} bind:value={form.windowHeight} min="600" max="2160" disabled={form.startMaximized} on:change={() => clampSize('windowHeight', 600, 2160)} />
               <span class="size-unit">px</span>
             </div>
-          </div>
-          <div class="setting-row sub-row" class:row-disabled={form.startMaximized}>
-            <label on:click|self|preventDefault>{$t('windowSizeCurrent')} <button type="button" class="help-btn hint-btn" aria-label={$t('windowSizeCurrentHint')} on:mouseenter={(e) => openHint(e, 'windowSizeCurrentHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'windowSizeCurrentHint')} on:blur={closeHint}>?</button></label>
+          </SettingRow>
+          <SettingRow label="windowSizeCurrent" sub disabled={form.startMaximized}>
             <div class="current-size-row">
               {#if sizeCopied}<span class="saved-msg">{form.windowWidth} × {form.windowHeight} ✓</span>{/if}
               <button class="browse-btn" disabled={form.startMaximized} on:click={useCurrentWindowSize}>{$t('useCurrentWindowSize')}</button>
             </div>
-          </div>
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('showWindowSizeBadge')} <button type="button" class="help-btn hint-btn" aria-label={$t('showWindowSizeBadgeHint')} on:mouseenter={(e) => openHint(e, 'showWindowSizeBadgeHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'showWindowSizeBadgeHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.showWindowSizeBadge === DEFAULTS.showWindowSizeBadge} on:click|stopPropagation={() => resetSetting('showWindowSizeBadge')} title={$t('resetToDefault')}>↺</button></label>
-            <button
-              type="button"
-              class="sw"
-              class:on={form.showWindowSizeBadge}
-              on:click={() => toggle('showWindowSizeBadge')}
-              aria-pressed={form.showWindowSizeBadge}
-            ><span class="sw-knob"></span></button>
-          </div>
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('closeSiteManagerOnClickOutside')} <button type="button" class="help-btn hint-btn" aria-label={$t('closeSiteManagerOnClickOutsideHint')} on:mouseenter={(e) => openHint(e, 'closeSiteManagerOnClickOutsideHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'closeSiteManagerOnClickOutsideHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.closeSiteManagerOnClickOutside === DEFAULTS.closeSiteManagerOnClickOutside} on:click|stopPropagation={() => resetSetting('closeSiteManagerOnClickOutside')} title={$t('resetToDefault')}>↺</button></label>
-            <button
-              type="button"
-              class="sw"
-              class:on={form.closeSiteManagerOnClickOutside}
-              on:click={() => toggle('closeSiteManagerOnClickOutside')}
-              aria-pressed={form.closeSiteManagerOnClickOutside}
-            ><span class="sw-knob"></span></button>
-          </div>
+          </SettingRow>
+          <SettingRow setting="showWindowSizeBadge" value={form.showWindowSizeBadge} toggle />
+          <SettingRow setting="closeSiteManagerOnClickOutside" value={form.closeSiteManagerOnClickOutside} toggle />
         {/if}
       </div>
     </section>
@@ -1056,36 +945,17 @@
       <!-- The ? sits next to the h3, not inside: the h3's gradient text would make it transparent -->
       <div class="section-title">
         <h3>{$t('compareSection')}</h3>
-        <button type="button" class="help-btn hint-btn" aria-label={$t('compareSectionHint')} on:mouseenter={(e) => openHint(e, 'compareSectionHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'compareSectionHint')} on:blur={closeHint}>?</button>
+        <HintButton key="compareSectionHint" />
       </div>
       <div class="card">
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('compareBy')} <button type="button" class="help-btn hint-btn" aria-label={$t('compareByHint')} on:mouseenter={(e) => openHint(e, 'compareByHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'compareByHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.compareBy === DEFAULTS.compareBy} on:click|stopPropagation={() => resetSetting('compareBy')} title={$t('resetToDefault')}>↺</button></label>
+        <SettingRow setting="compareBy" value={form.compareBy}>
           <select class="date-select" bind:value={form.compareBy}>
             <option value="size">{$t('compareBySize')}</option>
             <option value="date">{$t('compareByDate')}</option>
           </select>
-        </div>
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('compareHideIdentical')} <button type="button" class="help-btn hint-btn" aria-label={$t('compareHideIdenticalHint')} on:mouseenter={(e) => openHint(e, 'compareHideIdenticalHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'compareHideIdenticalHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.compareHideIdentical === DEFAULTS.compareHideIdentical} on:click|stopPropagation={() => resetSetting('compareHideIdentical')} title={$t('resetToDefault')}>↺</button></label>
-          <button
-            type="button"
-            class="sw"
-            class:on={form.compareHideIdentical}
-            on:click={() => toggle('compareHideIdentical')}
-            aria-pressed={form.compareHideIdentical}
-          ><span class="sw-knob"></span></button>
-        </div>
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('compareAlign')} <button type="button" class="help-btn hint-btn" aria-label={$t('compareAlignHint')} on:mouseenter={(e) => openHint(e, 'compareAlignHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'compareAlignHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.compareAlign === DEFAULTS.compareAlign} on:click|stopPropagation={() => resetSetting('compareAlign')} title={$t('resetToDefault')}>↺</button></label>
-          <button
-            type="button"
-            class="sw"
-            class:on={form.compareAlign}
-            on:click={() => toggle('compareAlign')}
-            aria-pressed={form.compareAlign}
-          ><span class="sw-knob"></span></button>
-        </div>
+        </SettingRow>
+        <SettingRow setting="compareHideIdentical" value={form.compareHideIdentical} toggle />
+        <SettingRow setting="compareAlign" value={form.compareAlign} toggle />
       </div>
     </section>
 
@@ -1094,19 +964,10 @@
       <!-- The ? sits next to the h3, not inside: the h3's gradient text would make it transparent -->
       <div class="section-title">
         <h3>{$t('syncSection')}</h3>
-        <button type="button" class="help-btn hint-btn" aria-label={$t('syncSectionHint')} on:mouseenter={(e) => openHint(e, 'syncSectionHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'syncSectionHint')} on:blur={closeHint}>?</button>
+        <HintButton key="syncSectionHint" />
       </div>
       <div class="card">
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('syncCreateMissing')} <button type="button" class="help-btn hint-btn" aria-label={$t('syncCreateMissingHint')} on:mouseenter={(e) => openHint(e, 'syncCreateMissingHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'syncCreateMissingHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.syncCreateMissing === DEFAULTS.syncCreateMissing} on:click|stopPropagation={() => resetSetting('syncCreateMissing')} title={$t('resetToDefault')}>↺</button></label>
-          <button
-            type="button"
-            class="sw"
-            class:on={form.syncCreateMissing}
-            on:click={() => toggle('syncCreateMissing')}
-            aria-pressed={form.syncCreateMissing}
-          ><span class="sw-knob"></span></button>
-        </div>
+        <SettingRow setting="syncCreateMissing" value={form.syncCreateMissing} toggle />
       </div>
     </section>
 
@@ -1114,25 +975,13 @@
     <section>
       <h3>{$t('searchSection')}</h3>
       <div class="card">
-        <div class="setting-row">
-          <!-- |self|preventDefault: clicking the text must not "click" the ? button inside -->
-          <label on:click|self|preventDefault>
-            {$t('searchIndexEnabled')}
-            <button type="button" class="help-btn icon-help-btn" on:click|stopPropagation={() => showSearchIndexHelp = true} aria-label={$t('searchIndexHelp')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></button>
-            <button class="reset-btn" hidden={form.searchIndexEnabled === DEFAULTS.searchIndexEnabled} on:click|stopPropagation={() => resetSetting('searchIndexEnabled')} title={$t('resetToDefault')}>↺</button>
-          </label>
-          <button
-            type="button"
-            class="sw"
-            class:on={form.searchIndexEnabled}
-            on:click={() => toggle('searchIndexEnabled')}
-            aria-pressed={form.searchIndexEnabled}
-          ><span class="sw-knob"></span></button>
-        </div>
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('searchIndexCache')} <span class="cache-size">({formatBytes(searchIndexSize)})</span> <button type="button" class="help-btn hint-btn" aria-label={$t('searchIndexCacheHint')} on:mouseenter={(e) => openHint(e, 'searchIndexCacheHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'searchIndexCacheHint')} on:blur={closeHint}>?</button></label>
+        <SettingRow setting="searchIndexEnabled" hint={false} value={form.searchIndexEnabled} toggle>
+          <svelte:fragment slot="label"><button type="button" class="help-btn icon-help-btn" on:click|stopPropagation={() => showSearchIndexHelp = true} aria-label={$t('searchIndexHelp')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></svg></button></svelte:fragment>
+        </SettingRow>
+        <SettingRow label="searchIndexCache">
+          <svelte:fragment slot="label"><span class="cache-size">({formatBytes(searchIndexSize)})</span></svelte:fragment>
           <button class="browse-btn" disabled={searchIndexSize === 0} on:click={clearSearchIndex}>{$t('searchIndexClear')}</button>
-        </div>
+        </SettingRow>
       </div>
     </section>
 
@@ -1141,11 +990,11 @@
       <!-- The ? sits next to the h3, not inside: the h3's gradient text would make it transparent -->
       <div class="section-title">
         <h3>{$t('securitySection')}</h3>
-        <button type="button" class="help-btn hint-btn" aria-label={$t('securityHint')} on:mouseenter={(e) => openHint(e, 'securityHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'securityHint')} on:blur={closeHint}>?</button>
+        <HintButton key="securityHint" />
       </div>
       <div class="card">
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('masterPassword')} {#if $security.enabled}<span class="master-on">{$t('masterOn')}</span>{/if} <button type="button" class="help-btn hint-btn" aria-label={$t('masterPassword')} on:mouseenter={(e) => openHint(e, 'masterPasswordHint', { n: $security.minLength })} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'masterPasswordHint', { n: $security.minLength })} on:blur={closeHint}>?</button></label>
+        <SettingRow label="masterPassword" hintVars={{ n: $security.minLength }}>
+          <svelte:fragment slot="label">{#if $security.enabled}<span class="master-on">{$t('masterOn')}</span>{/if}</svelte:fragment>
           <div class="master-actions">
             {#if $security.enabled}
               <button class="browse-btn" on:click={() => masterModal = 'change'}>{$t('masterChange')}</button>
@@ -1154,13 +1003,12 @@
               <button class="browse-btn" disabled={!$security.keyringAvailable} title={$security.keyringAvailable ? '' : $t('masterNoKeyring')} on:click={() => masterModal = 'enable'}>{$t('masterEnable')}</button>
             {/if}
           </div>
-        </div>
+        </SettingRow>
         {#if !$security.keyringAvailable && !$security.enabled}
           <div class="setting-note">{$t('masterNoKeyring')}</div>
         {/if}
         {#if $security.enabled}
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('autoLock')} <button type="button" class="help-btn hint-btn" aria-label={$t('autoLockHint')} on:mouseenter={(e) => openHint(e, 'autoLockHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'autoLockHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.autoLockValue === DEFAULTS.autoLockValue && form.autoLockUnit === DEFAULTS.autoLockUnit} on:click|stopPropagation={() => resetSetting('autoLockValue')} title={$t('resetToDefault')}>↺</button></label>
+          <SettingRow setting="autoLockValue" value={form.autoLockValue} label="autoLock" changed={form.autoLockValue !== DEFAULTS.autoLockValue || form.autoLockUnit !== DEFAULTS.autoLockUnit}>
             <div class="autolock-inputs">
               <div class="num-input">
                 <button class="num-btn" on:click={() => step('autoLockValue', -1, 0, 9999)}>−</button>
@@ -1172,14 +1020,13 @@
                 <option value="hours">{$t('autoLockHours')}</option>
               </select>
             </div>
-          </div>
-          <div class="setting-row">
-            <label on:click|self|preventDefault>{$t('lockNow')} <button type="button" class="help-btn hint-btn" aria-label={$t('lockNowHint')} on:mouseenter={(e) => openHint(e, 'lockNowHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'lockNowHint')} on:blur={closeHint}>?</button></label>
+          </SettingRow>
+          <SettingRow label="lockNow">
             <button class="browse-btn lock-now-btn" on:click={lockApp}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
               {$t('lockBtn')}
             </button>
-          </div>
+          </SettingRow>
         {/if}
       </div>
     </section>
@@ -1188,26 +1035,18 @@
     <section>
       <h3>{$t('updatesSection')}</h3>
       <div class="card">
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('checkUpdates')} <button type="button" class="help-btn hint-btn" aria-label={$t('checkUpdatesHint')} on:mouseenter={(e) => openHint(e, 'checkUpdatesHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'checkUpdatesHint')} on:blur={closeHint}>?</button><button type="button" class="help-btn test-banner-btn" disabled={checkingUpdate} on:click|stopPropagation={testUpdateBanner} title={$t('updateTestBannerBtn')} aria-label={$t('updateTestBannerBtn')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button> <button class="reset-btn" hidden={form.checkUpdates === DEFAULTS.checkUpdates} on:click|stopPropagation={() => resetSetting('checkUpdates')} title={$t('resetToDefault')}>↺</button></label>
-          <button
-            type="button"
-            class="sw"
-            class:on={form.checkUpdates}
-            on:click={() => toggle('checkUpdates')}
-            aria-pressed={form.checkUpdates}
-          ><span class="sw-knob"></span></button>
-        </div>
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('currentVersion')} <span class="cache-size">v{appVersion}</span> <button type="button" class="help-btn hint-btn" aria-label={$t('currentVersionHint')} on:mouseenter={(e) => openHint(e, 'currentVersionHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'currentVersionHint')} on:blur={closeHint}>?</button></label>
+        <SettingRow setting="checkUpdates" value={form.checkUpdates} toggle>
+          <svelte:fragment slot="after-hint"><button type="button" class="help-btn test-banner-btn" disabled={checkingUpdate} on:click|stopPropagation={testUpdateBanner} title={$t('updateTestBannerBtn')} aria-label={$t('updateTestBannerBtn')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button></svelte:fragment>
+        </SettingRow>
+        <SettingRow label="currentVersion">
+          <svelte:fragment slot="label"><span class="cache-size">v{appVersion}</span></svelte:fragment>
           <button class="browse-btn" disabled={checkingUpdate} on:click={checkUpdateNow}>
             {checkingUpdate ? $t('updateChecking') : $t('checkUpdatesNow')}
           </button>
-        </div>
-        <div class="setting-row">
-          <label on:click|self|preventDefault>{$t('releaseNotes')} <button type="button" class="help-btn hint-btn" aria-label={$t('releaseNotesHint')} on:mouseenter={(e) => openHint(e, 'releaseNotesHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'releaseNotesHint')} on:blur={closeHint}>?</button></label>
+        </SettingRow>
+        <SettingRow label="releaseNotes">
           <button class="browse-btn" disabled={!appVersion} on:click={() => openReleaseNotes(appVersion)}>{$t('releaseNotesShow')}</button>
-        </div>
+        </SettingRow>
       </div>
     </section>
 
@@ -1394,17 +1233,8 @@ h3 {
   overflow: hidden;
 }
 
-.setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  min-height: 52px;
-  padding: 10px 16px;
-  box-sizing: border-box;
-  border-top: 1px solid var(--border);
-}
-.card > .setting-row:first-child { border-top: none; }
+/* rows are SettingRow components (their own CSS); the card only drops the first separator */
+.card > :global(.setting-row:first-child) { border-top: none; }
 
 /* Interface tabs (v1.8.1 #163) */
 .sub-tabs {
@@ -1436,10 +1266,6 @@ h3 {
 }
 .sub-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* Setting that depends on the row above it: indented */
-.setting-row.sub-row { padding-left: 32px; }
-.setting-row.sub-row label:first-child { font-weight: 500; }
-
 /* Window size: width × height px */
 .size-inputs { display: flex; align-items: center; gap: 8px; }
 .size-inputs input.size-input {
@@ -1451,13 +1277,6 @@ h3 {
 .size-inputs input.size-input::-webkit-inner-spin-button,
 .size-inputs input.size-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .size-x, .size-unit { color: var(--text-muted, var(--text-secondary)); font-size: 12px; }
-
-.setting-row label:first-child {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-  flex: 1;
-}
 
 .toggle-group { display: flex; gap: 4px; }
 
@@ -1521,36 +1340,6 @@ h3 {
 }
 .color-pick-btn:hover { background: var(--bg-button-hover); color: var(--text-primary); }
 .color-pick-btn svg { width: 13px; height: 13px; }
-
-/* ── Toggle switch ── */
-.sw {
-  position: relative;
-  width: 42px;
-  height: 24px;
-  border-radius: 24px;
-  background: var(--border);
-  border: none;
-  cursor: pointer;
-  flex-shrink: 0;
-  padding: 0;
-  transition: background 0.2s;
-  outline: none;
-}
-.sw.on { background: var(--accent-bg); }
-.sw:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
-
-.sw-knob {
-  position: absolute;
-  width: 18px;
-  height: 18px;
-  background: white;
-  border-radius: 50%;
-  top: 3px;
-  left: 3px;
-  transition: transform 0.2s;
-  pointer-events: none;
-}
-.sw.on .sw-knob { transform: translateX(18px); }
 
 /* ── Number stepper ── */
 .num-input {
@@ -1632,23 +1421,6 @@ input:focus { border-color: var(--accent); }
   cursor: pointer;
 }
 
-.help-btn {
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--bg-button);
-  color: var(--text-secondary);
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 1;
-  padding: 0;
-  margin-left: 4px;
-  cursor: pointer;
-  vertical-align: middle;
-}
-.help-btn:hover, .help-btn:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
-.hint-btn { cursor: help; }
 /* "Tester le bandeau" (Mises à jour, eye) and the search index book (opens its window
    on click, no hover text): same round button as "?", with an icon */
 .test-banner-btn, .icon-help-btn { display: inline-flex; align-items: center; justify-content: center; }
@@ -1858,21 +1630,6 @@ button.volume-value:hover { border-color: var(--border); background: var(--bg-in
 }
 
 
-.reset-btn {
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  font-size: 13px;
-  padding: 0 3px;
-  opacity: 0.45;
-  transition: opacity 0.1s, color 0.1s;
-  vertical-align: middle;
-  line-height: 1;
-}
-.reset-btn:hover { opacity: 1; color: var(--accent); }
-
-.row-disabled { opacity: 0.4; pointer-events: none; }
 
 .panel-footer {
   display: flex;

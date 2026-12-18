@@ -7,9 +7,13 @@
   import { QueueUpload, QueueDownload, QueueUploadResume, QueueDownloadResume, QueueUploadDir, QueueDownloadDir, LocalListDir, RemoteListDir, ExpandLocalPath, GetLocalPlaces, LocalCreateFile, RemoteCreateFile, DirSize, CancelDirSizes } from '../../wailsjs/go/main/App.js';
   import { EventsOn } from '../../wailsjs/runtime/runtime.js';
   import { queueVisible } from '../stores/transfers.js';
-  import { trapFocus } from '../utils/focusTrap.js';
   import { formatDateWith } from '../utils/dateFormat.js';
-  import { selectBaseName } from '../utils/selectBaseName.js';
+  import DeleteConfirmDialog from './panel/DeleteConfirmDialog.svelte';
+  import ConflictDialog from './panel/ConflictDialog.svelte';
+  import NewItemTargetDialog from './panel/NewItemTargetDialog.svelte';
+  import FileContextMenu from './panel/FileContextMenu.svelte';
+  import RenameField from './panel/RenameField.svelte';
+  import TreeView from './panel/TreeView.svelte';
   import { openEntry } from '../stores/openfile.js';
   import {
     clipboard, localCopy, remoteCopy, remoteCopyDir,
@@ -21,6 +25,7 @@
   import { compareMode, toggleCompare, alignedScroll } from '../stores/compare.js';
   import { compareEntries, alignEntries } from '../utils/compare.js';
   import { compareNames } from '../utils/sortNames.js';
+  import { createFileTree } from '../utils/fileTree.js';
   import SendDiffModal from './SendDiffModal.svelte';
   import PlacesList from './PlacesList.svelte';
 
@@ -204,14 +209,14 @@
       stopProgress();
       await onRefresh();
       if (treeMode) {
-        if (cb.operation === 'cut') treeRemoveEntries(cb.entries);
-        await treeRefreshDir(destFolder);
+        if (cb.operation === 'cut') tree.removeEntries(cb.entries);
+        await tree.refreshDir(destFolder, path);
       }
       showPasteMsg($t(cb.operation === 'cut' ? 'cutDone' : 'copyDone'), 'ok');
     } catch (e) {
       stopProgress();
       await onRefresh();
-      if (treeMode) await treeRefreshDir(destFolder);
+      if (treeMode) await tree.refreshDir(destFolder, path);
       showPasteMsg(e?.message || String(e), 'warn');
     }
   }
@@ -244,8 +249,8 @@
           if (srcPath !== dest) await onRename(srcPath, dest);
         }
         if (treeMode) {
-          treeRemoveEntries(dragged);
-          await treeRefreshDir(destFolder);
+          tree.removeEntries(dragged);
+          await tree.refreshDir(destFolder, path);
         } else {
           await onRefresh();
         }
@@ -336,13 +341,6 @@
     panelEl?.focus({ preventScroll: true }); // the focused dialog button is gone
   }
 
-  // Focus "Supprimer" when the dialog opens: keys go to the dialog (Enter
-  // confirms, Escape cancels) instead of the panel behind it, which kept the
-  // focus before and still reacted to Enter/Delete/arrows.
-  function focusOnOpen(node) {
-    requestAnimationFrame(() => node.focus());
-  }
-
   async function doDeleteAll(entries) {
     if (deleting) return;
     deleting = { done: 0, total: entries.length };
@@ -371,7 +369,7 @@
     if (showSearchResults) {
       await refreshAfterSearchMutation();
     } else if (treeMode) {
-      treeRemoveEntries(entries);
+      tree.removeEntries(entries);
       treeSelected = null;
     } else {
       await onRefresh();
@@ -785,6 +783,12 @@
     contextMenu = { x: e.clientX, y: e.clientY };
   }
 
+  // Entries a menu action applies to: the whole selection when the
+  // right-clicked entry is part of it, else that entry alone.
+  function contextTargets() {
+    return selected.some(s => s.path === contextEntry?.path) ? selected : [contextEntry];
+  }
+
   function closeContext() {
     contextMenu = null;
     contextEntry = null;
@@ -823,7 +827,7 @@
   let renameError = '';         // backend refusal, shown under the input
   let renameDirEntries = null;  // folder listing, search results mode only
   $: renameSiblings = !renamingEntry ? []
-    : treeMode ? treeNodes
+    : treeMode ? $tree
     : showSearchResults ? (renameDirEntries || searchResults || [])
     : entries;
   $: renameDup = findRenameDup(renamingEntry, renameValue, renameSiblings);
@@ -885,16 +889,8 @@
       await refreshAfterSearchMutation();
     } else if (treeMode) {
       const oldPath = entry.path;
-      treeNodes = treeNodes.map(n => {
-        if (n.path === oldPath) return { ...n, name: newName, path: newPath };
-        if (n.path.startsWith(oldPath + '/')) return { ...n, path: newPath + n.path.slice(oldPath.length) };
-        return n;
-      });
+      tree.renamed(oldPath, newPath, newName, entry.isDir);
       if (treeSelected === oldPath) treeSelected = newPath;
-      const pdir = treeParentDir(oldPath);
-      treeLoaded.delete(pdir);
-      delete treeChildrenMap[pdir];
-      if (entry.isDir) { treeLoaded.delete(oldPath); delete treeChildrenMap[oldPath]; }
     } else {
       await onRefresh();
     }
@@ -1042,7 +1038,7 @@
 
   async function refreshAfterCreate(targetPath) {
     if (showSearchResults) await refreshAfterSearchMutation();
-    else if (treeMode) await treeRefreshDir(targetPath);
+    else if (treeMode) await tree.refreshDir(targetPath, path);
     else await onRefresh();
   }
 
@@ -1734,137 +1730,43 @@
   }
 
   // ── Tree view ─────────────────────────────────────────────────────────────
+  // Nodes and listings live in utils/fileTree.js ($tree = visible nodes);
+  // the panel keeps the mode and the selected file.
 
   let treeMode = false;
-  let treeNodes = [];      // [{path, name, depth, expanded, loading, leaf}]
-  let treeLoaded = new Set();
-  let treeChildrenMap = {};
   let treeSelected = null;
-
-  async function fetchDirChildren(dirPath) {
-    if (treeLoaded.has(dirPath)) return treeChildrenMap[dirPath] || [];
-    try {
-      const fn = side === 'local' ? LocalListDir : RemoteListDir;
-      const list = await fn(dirPath);
-      const cmp = (a, b) => compareNames(a.name, b.name, strictSort);
-      const dirs  = (list || []).filter(e =>  e.isDir).sort(cmp);
-      const files = (list || []).filter(e => !e.isDir).sort(cmp);
-      const all = [...dirs, ...files];
-      treeChildrenMap[dirPath] = all;
-      treeLoaded.add(dirPath);
-      return all;
-    } catch {
-      treeChildrenMap[dirPath] = [];
-      treeLoaded.add(dirPath);
-      return [];
-    }
-  }
+  const tree = createFileTree({
+    list: (dir) => (side === 'local' ? LocalListDir : RemoteListDir)(dir),
+    compare: (a, b) => compareNames(a.name, b.name, strictSort),
+  });
 
   async function enterTreeMode() {
     treeMode = true;
-    treeNodes = [];
-    treeLoaded = new Set();
-    treeChildrenMap = {};
-    const roots = await fetchDirChildren('/');
-    treeNodes = roots.map(e => ({
-      path: e.path, name: e.name, depth: 0, isDir: e.isDir,
-      size: e.size, modTime: e.modTime,
-      expanded: false, loading: false, leaf: !e.isDir,
-    }));
-    await autoExpandToPath(path);
+    await tree.load(path);
   }
 
-  function treeParentDir(entryPath) {
-    const idx = entryPath.lastIndexOf('/');
-    if (idx <= 0) return '/';
-    return entryPath.substring(0, idx);
+  const treeEntry = (node) => ({ path: node.path, name: node.name, isDir: node.isDir, size: node.size || 0, modTime: node.modTime || '' });
+
+  // Click on a tree row: a file becomes the selection (Delete, hold Delete,
+  // Ctrl+C/X, F2 act on it); a folder is opened and nothing stays selected,
+  // so a key never acts on a file clicked before.
+  function treeRowClick(node) {
+    if (renamingEntry && renamingEntry.path !== node.path) cancelRename();
+    treeSelected = node.path;
+    selected = node.isDir ? [] : [treeEntry(node)];
+    if (node.isDir) navigate(node.path);
   }
 
-  // Refresh a specific directory node in the tree without collapsing the rest.
-  async function treeRefreshDir(dirPath) {
-    treeLoaded.delete(dirPath);
-    delete treeChildrenMap[dirPath];
-    if (dirPath === '/' || dirPath === '') {
-      await enterTreeMode();
-      return;
-    }
-    const idx = treeNodes.findIndex(n => n.path === dirPath && n.isDir);
-    if (idx === -1 || !treeNodes[idx].expanded) return;
-    const depth = treeNodes[idx].depth;
-    let end = idx + 1;
-    while (end < treeNodes.length && treeNodes[end].depth > depth) end++;
-    treeNodes = [...treeNodes.slice(0, idx + 1), ...treeNodes.slice(end)];
-    treeNodes[idx] = { ...treeNodes[idx], expanded: false, leaf: false };
-    treeNodes = [...treeNodes];
-    await expandTreeNode(idx);
-  }
-
-  // Remove entries from treeNodes directly after delete/move operations.
-  function treeRemoveEntries(entries) {
-    treeNodes = treeNodes.filter(n =>
-      !entries.some(e => e.path === n.path || (e.isDir && n.path.startsWith(e.path + '/')))
-    );
-    entries.forEach(e => {
-      const pdir = treeParentDir(e.path);
-      treeLoaded.delete(pdir);
-      delete treeChildrenMap[pdir];
-    });
+  // Right-click on a tree row: it becomes the selection, then the usual menu.
+  function treeRowContextMenu(e, node) {
+    const ent = treeEntry(node);
+    treeSelected = node.path;
+    selected = [ent];
+    handleFileContextMenu(e, ent);
   }
 
   function transferTreeFile(node) {
     transferEntries([{ path: node.path, name: node.name, isDir: false }]);
-  }
-
-  async function autoExpandToPath(targetPath) {
-    if (!targetPath || targetPath === '/') return;
-    const parts = targetPath.split('/').filter(Boolean);
-    let current = '';
-    for (let i = 0; i < parts.length - 1; i++) {
-      current += '/' + parts[i];
-      const idx = treeNodes.findIndex(n => n.path === current);
-      if (idx !== -1 && !treeNodes[idx].expanded) {
-        await expandTreeNode(idx);
-      }
-    }
-  }
-
-  async function expandTreeNode(idx) {
-    if (treeNodes[idx].loading || treeNodes[idx].leaf) return;
-    treeNodes = treeNodes.map((n, i) => i === idx ? { ...n, loading: true } : n);
-    const node = treeNodes[idx];
-    const children = await fetchDirChildren(node.path);
-    const childNodes = children.map(e => ({
-      path: e.path, name: e.name, depth: node.depth + 1, isDir: e.isDir,
-      size: e.size, modTime: e.modTime,
-      expanded: false, loading: false, leaf: !e.isDir,
-    }));
-    treeNodes = [
-      ...treeNodes.slice(0, idx + 1),
-      ...childNodes,
-      ...treeNodes.slice(idx + 1),
-    ];
-    treeNodes[idx] = { ...treeNodes[idx], loading: false, expanded: true, leaf: childNodes.length === 0 };
-    treeNodes = [...treeNodes];
-  }
-
-  function collapseTreeNode(idx) {
-    if (!treeNodes[idx].expanded) return;
-    const depth = treeNodes[idx].depth;
-    let end = idx + 1;
-    while (end < treeNodes.length && treeNodes[end].depth > depth) end++;
-    treeNodes = [
-      ...treeNodes.slice(0, idx + 1),
-      ...treeNodes.slice(end),
-    ];
-    treeNodes[idx] = { ...treeNodes[idx], expanded: false };
-    treeNodes = [...treeNodes];
-  }
-
-  async function toggleTreeNode(idx) {
-    const node = treeNodes[idx];
-    if (node.loading || node.leaf) return;
-    if (node.expanded) collapseTreeNode(idx);
-    else await expandTreeNode(idx);
   }
 
   // ── Drag and drop ─────────────────────────────────────────────────────────
@@ -2139,18 +2041,14 @@
                 {#if entry.isDir}📁{:else}📄{/if}
               </span>
               {#if renamingEntry?.path === entry.path}
-                <input
-                  class="rename-input"
-                  class:conflict={!!renameMsg}
-                  type="text"
+                <RenameField
                   bind:value={renameValue}
-                  on:input={() => renameError = ''}
-                  on:click|stopPropagation
-                  on:keydown={(e) => { if (e.key === 'Enter') doRename(entry); if (e.key === 'Escape') cancelRename(); }}
-                  on:blur={() => doRename(entry)}
-                  use:selectBaseName={entry.isDir}
+                  msg={renameMsg}
+                  isDir={entry.isDir}
+                  onInput={() => renameError = ''}
+                  onCommit={() => doRename(entry)}
+                  onCancel={cancelRename}
                 />
-                {#if renameMsg}<span class="rename-msg" role="alert">{renameMsg}</span>{/if}
               {:else}
                 <span class="file-name">{entry.name}</span>
                 {#if searchRecursive && relativeSearchPath(entry.path)}
@@ -2171,85 +2069,29 @@
       {/if}
     </div>
   {:else if treeMode}
-    <div class="tree-list" on:contextmenu={handleBrowserContextMenu}>
-      {#if treeNodes.length === 0}
-        <div class="tree-loading">
-          <svg class="tree-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-        </div>
-      {/if}
-      {#each treeNodes as node, i (node.path)}
-        <div
-          class="tree-row"
-          class:renaming={renamingEntry?.path === node.path}
-          class:has-msg={renamingEntry?.path === node.path && !!renameMsg}
-          class:rename-dup={dupMarkPath === node.path}
-          class:tree-active={node.isDir && node.path === path}
-          class:tree-selected={!node.isDir && node.path === treeSelected}
-          class:hold-delete={holdPaths?.has(node.path)}
-          class:tree-file-row={!node.isDir}
-          class:drag-target={node.isDir && rowDragOverPath === node.path}
-          style="padding-left: {8 + node.depth * 16}px"
-          draggable={true}
-          on:click={() => { if (renamingEntry && renamingEntry.path !== node.path) cancelRename(); treeSelected = node.path; if (node.isDir) navigate(node.path); }}
-          on:dblclick={() => { if (!node.isDir) transferTreeFile(node); }}
-          on:dragstart={(e) => { e.dataTransfer.effectAllowed = 'copy'; e.dataTransfer.setData('application/glideftp', JSON.stringify({ entries: [{ path: node.path, name: node.name, isDir: node.isDir }], fromSide: side })); }}
-          on:dragover={node.isDir ? (e) => handleRowDragOver(e, node.path) : null}
-          on:dragleave={node.isDir ? handleRowDragLeave : null}
-          on:drop={node.isDir ? (e) => handleDropOnFolder(e, node.path) : null}
-          on:contextmenu|stopPropagation={(e) => { const ent = { path: node.path, name: node.name, isDir: node.isDir, size: node.size || 0, modTime: node.modTime || '' }; treeSelected = node.path; selected = [ent]; handleFileContextMenu(e, ent); }}
-          title={node.path}
-        >
-          {#if node.isDir}
-            <button
-              class="tree-toggle"
-              on:click|stopPropagation={() => toggleTreeNode(i)}
-              tabindex="-1"
-            >
-              {#if node.loading}
-                <svg class="tree-spin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>
-              {:else if node.leaf}
-                <span class="tree-leaf-dot">·</span>
-              {:else if node.expanded}
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 10l5 5 5-5z"/></svg>
-              {:else}
-                <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10 17l5-5-5-5v10z"/></svg>
-              {/if}
-            </button>
-          {:else}
-            <span class="tree-toggle-spacer"></span>
-          {/if}
-          <span class="file-icon">{node.isDir ? '📁' : '📄'}</span>
-          <span class="tree-name">
-            {#if renamingEntry?.path === node.path}
-              <input
-                class="tree-rename-input"
-                class:conflict={!!renameMsg}
-                type="text"
-                bind:value={renameValue}
-                on:input={() => renameError = ''}
-                on:click|stopPropagation
-                on:keydown={(e) => { if (e.key === 'Enter') doRename(renamingEntry); if (e.key === 'Escape') cancelRename(); }}
-                on:blur={() => { if (renamingEntry) doRename(renamingEntry); }}
-                use:selectBaseName={node.isDir}
-              />
-              {#if renameMsg}<span class="rename-msg" role="alert">{renameMsg}</span>{/if}
-            {:else}
-              {node.name}
-            {/if}
-          </span>
-          {#if !node.isDir}
-            <span class="tree-file-size">{formatBytes(node.size || 0)}</span>
-            <button class="tree-transfer-btn" on:click|stopPropagation={() => transferTreeFile(node)} title={$t('transfer')}>
-              {#if side === 'local'}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-              {:else}
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-              {/if}
-            </button>
-          {/if}
-        </div>
-      {/each}
-    </div>
+    <TreeView
+      nodes={$tree}
+      {side}
+      currentPath={path}
+      selectedPath={treeSelected}
+      {holdPaths}
+      dragOverPath={rowDragOverPath}
+      {dupMarkPath}
+      renamingPath={renamingEntry?.path}
+      bind:renameValue
+      {renameMsg}
+      onRowClick={treeRowClick}
+      onToggle={(i) => tree.toggle(i)}
+      onTransfer={transferTreeFile}
+      onRowContextMenu={treeRowContextMenu}
+      onBackgroundContextMenu={handleBrowserContextMenu}
+      onDragOver={handleRowDragOver}
+      onDragLeave={handleRowDragLeave}
+      onDrop={handleDropOnFolder}
+      onRenameInput={() => renameError = ''}
+      onRenameCommit={() => { if (renamingEntry) doRename(renamingEntry); }}
+      onRenameCancel={cancelRename}
+    />
   {:else}
     <div
       class="file-list"
@@ -2333,18 +2175,14 @@
                 {#if entry.isDir}📁{:else}📄{/if}
               </span>
               {#if renamingEntry?.path === entry.path}
-                <input
-                  class="rename-input"
-                  class:conflict={!!renameMsg}
-                  type="text"
+                <RenameField
                   bind:value={renameValue}
-                  on:input={() => renameError = ''}
-                  on:click|stopPropagation
-                  on:keydown={(e) => { if (e.key === 'Enter') doRename(entry); if (e.key === 'Escape') cancelRename(); }}
-                  on:blur={() => doRename(entry)}
-                  use:selectBaseName={entry.isDir}
+                  msg={renameMsg}
+                  isDir={entry.isDir}
+                  onInput={() => renameError = ''}
+                  onCommit={() => doRename(entry)}
+                  onCancel={cancelRename}
                 />
-                {#if renameMsg}<span class="rename-msg" role="alert">{renameMsg}</span>{/if}
               {:else}
                 <span class="file-name">{entry.name}</span>
               {/if}
@@ -2367,124 +2205,39 @@
 
 <!-- Context menu -->
 {#if contextMenu}
-  <div
-    class="context-menu"
-    style="left: {contextMenu.x}px; top: {contextMenu.y}px"
-    on:click|stopPropagation
-  >
-    {#if contextFavorite}
-      <button on:click={() => openFavorite(contextFavorite)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><polyline points="12 10 15 13 12 16"/><line x1="8" y1="13" x2="15" y2="13"/></svg>
-        {contextFavorite.isDir ? $t('openFolderLocation') : $t('goToFileLocation')}
-      </button>
-      <button on:click={() => copyFavoritePath(contextFavorite)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        {$t('copyPath')}
-      </button>
-      <hr class="menu-sep" />
-      <button class="danger" on:click={() => removeFavorite(contextFavorite)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-        {$t('removeFavorite')}
-      </button>
-    {:else if contextIsEmpty}
-      <button on:click={() => startNewFolder(path)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
-        {$t('newFolder')}
-      </button>
-      <button on:click={() => startNewFolder(path, 'file')}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="12" x2="12" y2="18"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-        {$t('newTextFile')}
-      </button>
-      {#if cmpMarks}
-        <hr class="menu-sep" />
-        <button on:click={openSendDiff} disabled={!diffCount} title={diffCount ? null : $t('sendDiffNoneHint')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/>{#if side === 'local'}<polyline points="9 9 12 12 9 15"/>{:else}<polyline points="15 9 12 12 15 15"/>{/if}</svg>
-          {side === 'local' ? $t('sendDiffMenuUpload') : $t('sendDiffMenuDownload')}{#if !diffCount}&nbsp;{$t('sendDiffNone')}{/if}
-        </button>
-      {/if}
-    {:else}
-      {#if contextFromSearch}
-        <!-- Search results only: jump to / copy the result's location -->
-        <button on:click={() => goToSearchResult(contextEntry)}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><polyline points="12 10 15 13 12 16"/><line x1="8" y1="13" x2="15" y2="13"/></svg>
-          {contextEntry?.isDir ? $t('openFolderLocation') : $t('goToFileLocation')}
-        </button>
-        <button on:click={() => copySearchResultPath(contextEntry)}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-          {$t('copyPath')}
-        </button>
-        <hr class="menu-sep" />
-      {/if}
-      {#if contextEntry?.isDir}
-        <button on:click={() => computeDirSizes(selected.some(s => s.path === contextEntry.path) ? selected : [contextEntry])}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21.21 15.89A10 10 0 1 1 8 2.83"/><path d="M22 12A10 10 0 0 0 12 2v10z"/></svg>
-          {$t('computeDirSize')}
-        </button>
-        <hr class="menu-sep" />
-      {/if}
-      {#if !contextEntry?.isDir}
-        <!-- Open with the system's default application (stores/openfile.js) -->
-        <button on:click={() => { const ent = contextEntry; closeContext(); openEntry(side, ent); }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
-          {$t('openFile')}
-        </button>
-        <hr class="menu-sep" />
-      {/if}
-      {#if favListKey}
-        <button on:click={() => toggleFavorites(selected.some(s => s.path === contextEntry?.path) ? selected : [contextEntry], isFavorite($favorites, favListKey, contextEntry?.path))}>
-          <svg viewBox="0 0 24 24" fill="{isFavorite($favorites, favListKey, contextEntry?.path) ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
-          {isFavorite($favorites, favListKey, contextEntry?.path) ? $t('removeFavorite') : $t('addFavorite')}
-        </button>
-        <hr class="menu-sep" />
-      {/if}
-      <button on:click={() => startRename(contextEntry)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-        {$t('rename')}
-      </button>
-      <button class="accent" on:click={() => { const ents = selected.some(s => s.path === contextEntry?.path) ? selected : [contextEntry]; closeContext(); transferEntries(ents); }}>
-        {#if side === 'local'}
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>
-        {:else}
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-        {/if}
-        <span class="ctx-label">{$t('transfer')}</span>
-      </button>
-      {#if cmpMarks && !contextFromSearch}
-        <button on:click={openSendDiff} disabled={!diffCount} title={diffCount ? null : $t('sendDiffNoneHint')}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/>{#if side === 'local'}<polyline points="9 9 12 12 9 15"/>{:else}<polyline points="15 9 12 12 15 15"/>{/if}</svg>
-          {side === 'local' ? $t('sendDiffMenuUpload') : $t('sendDiffMenuDownload')}{#if !diffCount}&nbsp;{$t('sendDiffNone')}{/if}
-        </button>
-      {/if}
-      <button on:click={() => requestNewFolderForEntry(contextEntry)}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
-        {$t('newFolder')}
-      </button>
-      <button on:click={() => requestNewFolderForEntry(contextEntry, 'file')}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="12" y1="12" x2="12" y2="18"/><line x1="9" y1="15" x2="15" y2="15"/></svg>
-        {$t('newTextFile')}
-      </button>
-      <hr class="menu-sep" />
-      <button on:click={() => { cutEntries(selected.some(s => s.path === contextEntry?.path) ? selected : [contextEntry]); closeContext(); }}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="6" cy="20" r="2"/><circle cx="6" cy="4" r="2"/><line x1="6" y1="6" x2="6" y2="18"/><line x1="6" y1="12" x2="18" y2="4"/><line x1="6" y1="12" x2="18" y2="20"/></svg>
-        {$t('cut')}
-      </button>
-      <button on:click={() => { copyEntries(selected.some(s => s.path === contextEntry?.path) ? selected : [contextEntry]); closeContext(); }}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-        {$t('copy')}
-      </button>
-      {#if $clipboard?.side === side}
-        <button on:click={() => { pasteToFolder(contextEntry?.isDir ? contextEntry.path : path); closeContext(); }}>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
-          {$t('pasteHere')}
-        </button>
-      {/if}
-      <hr class="menu-sep" />
-      <button class="danger" on:click={() => handleDelete(selected.some(s => s.path === contextEntry?.path) ? selected : [contextEntry])}>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-        {$t('delete')}
-      </button>
-    {/if}
-  </div>
+  <FileContextMenu
+    x={contextMenu.x}
+    y={contextMenu.y}
+    {side}
+    favorite={contextFavorite}
+    empty={contextIsEmpty}
+    entry={contextEntry}
+    fromSearch={contextFromSearch}
+    compare={!!cmpMarks}
+    {diffCount}
+    favKey={favListKey}
+    isFav={isFavorite($favorites, favListKey, contextEntry?.path)}
+    canPaste={$clipboard?.side === side}
+    act={{
+      openFavorite,
+      copyFavoritePath,
+      removeFavorite,
+      newItem: (kind) => startNewFolder(path, kind),
+      sendDiff: openSendDiff,
+      goToResult: goToSearchResult,
+      copyResultPath: copySearchResultPath,
+      dirSize: () => computeDirSizes(contextTargets()),
+      open: () => { const ent = contextEntry; closeContext(); openEntry(side, ent); },
+      toggleFavorite: (isFav) => toggleFavorites(contextTargets(), isFav),
+      rename: () => startRename(contextEntry),
+      transfer: () => { const ents = contextTargets(); closeContext(); transferEntries(ents); },
+      newItemIn: (kind) => requestNewFolderForEntry(contextEntry, kind),
+      cut: () => { cutEntries(contextTargets()); closeContext(); },
+      copy: () => { copyEntries(contextTargets()); closeContext(); },
+      paste: () => { pasteToFolder(contextEntry?.isDir ? contextEntry.path : path); closeContext(); },
+      delete: () => handleDelete(contextTargets()),
+    }}
+  />
 {/if}
 
 {#if sendDiffItems}
@@ -2493,124 +2246,35 @@
 
 <!-- New folder: choose current folder vs the right-clicked folder -->
 {#if newFolderChoice}
-  <div class="confirm-overlay" on:click|self={() => newFolderChoice = null}>
-    <div class="confirm-box" on:click|stopPropagation use:trapFocus>
-      <div class="confirm-icon confirm-icon-neutral">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
-      </div>
-      <div class="confirm-msg">{$t(newFolderChoice.kind === 'file' ? 'newTextFileWhereTitle' : 'newFolderWhereTitle')}</div>
-      <div class="conflict-actions">
-        <button class="conflict-replace-btn" on:click={() => chooseNewFolderTarget(false)}>
-          {$t('newFolderCurrentDir')} ({folderBaseName(path)})
-        </button>
-        <button class="conflict-rename-btn" on:click={() => chooseNewFolderTarget(true)}>
-          {$t('newFolderClickedDir')} ({newFolderChoice.clickedName})
-        </button>
-        <button class="confirm-cancel-btn" on:click={() => newFolderChoice = null}>{$t('cancel')}</button>
-      </div>
-    </div>
-  </div>
+  <NewItemTargetDialog
+    kind={newFolderChoice.kind}
+    currentName={folderBaseName(path)}
+    clickedName={newFolderChoice.clickedName}
+    onChoose={chooseNewFolderTarget}
+    onCancel={() => newFolderChoice = null}
+  />
 {/if}
 
 <!-- Delete confirmation dialog -->
 {#if confirmDeleteEntries}
-  <div class="confirm-overlay" on:click|self={cancelDelete}>
-    <div class="confirm-box" on:click|stopPropagation on:keydown|stopPropagation={(e) => { if (e.key === 'Escape') cancelDelete(); }} use:trapFocus>
-      <div class="confirm-icon">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-      </div>
-      <div class="confirm-msg">{$t('confirmDeleteFile')}</div>
-      {#if confirmDeleteEntries.length === 1}
-        <div class="confirm-name">{confirmDeleteEntries[0].name}</div>
-      {:else}
-        <!-- Collapsed "N éléments" badge, click to list every selected entry -->
-        <details class="confirm-details">
-          <summary class="confirm-name" title={$t('deleteShowList')}>
-            <svg class="confirm-details-chevron" viewBox="0 0 24 24" fill="currentColor"><path d="M10 17l5-5-5-5v10z"/></svg>
-            {confirmDeleteEntries.length} {$t('items')}
-          </summary>
-          <ul class="confirm-list">
-            {#each confirmDeleteEntries as entry (entry.path)}
-              <li class:is-dir={entry.isDir} title={entry.path}>
-                <span class="file-icon">{#if entry.isDir}📁{:else}📄{/if}</span>
-                <span class="confirm-list-name">{entry.name}</span>
-              </li>
-            {/each}
-          </ul>
-        </details>
-      {/if}
-      <div class="confirm-actions">
-        <button class="confirm-del-btn" disabled={!!deleting} use:focusOnOpen on:click={() => doDeleteAll(confirmDeleteEntries)}>
-          {#if deleting}
-            <span class="del-spinner"></span>
-            {$t('deletingProgress').replace('{done}', deleting.done).replace('{total}', deleting.total)}
-          {:else}
-            {$t('deleteConfirm')}
-          {/if}
-        </button>
-        <button class="confirm-cancel-btn" disabled={!!deleting} on:click={cancelDelete}>{$t('cancel')}</button>
-      </div>
-    </div>
-  </div>
+  <DeleteConfirmDialog
+    entries={confirmDeleteEntries}
+    {deleting}
+    onConfirm={() => doDeleteAll(confirmDeleteEntries)}
+    onCancel={cancelDelete}
+  />
 {/if}
 
 <!-- Conflict resolution dialog -->
 {#if conflictState}
-  <div class="confirm-overlay" on:click|self={closeConflict}>
-    <div class="confirm-box" on:click|stopPropagation use:trapFocus>
-
-      {#if conflictState.mode === 'choose'}
-        <div class="conflict-warn-icon">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
-        </div>
-        <div class="confirm-msg">{$t('conflictTitle')}</div>
-        <div class="confirm-name">
-          {#if conflictState.conflicts.length === 1}
-            {conflictState.conflicts[0].name}
-          {:else}
-            {conflictState.conflicts.length} {$t('items')}
-          {/if}
-        </div>
-        {#if conflictState.partial}
-          <div class="conflict-partial">
-            {$t('conflictPartial').replace('{size}', formatBytes(conflictState.partial.size)).replace('{total}', formatBytes(conflictState.partial.total))}
-          </div>
-        {/if}
-        <div class="conflict-actions">
-          {#if conflictState.partial}
-            <button class="conflict-replace-btn" title={$t('conflictResumeHint')} on:click={() => resolveConflict('resume')}>{$t('resumeTransfer')}</button>
-          {/if}
-          <button class={conflictState.partial ? 'conflict-rename-btn' : 'conflict-replace-btn'} on:click={() => resolveConflict('replace')}>{$t('conflictReplace')}</button>
-          <button class="conflict-rename-btn" on:click={() => resolveConflict('rename')}>{$t(conflictState.target.upload ? 'conflictRenameServer' : 'conflictRenameHost')}</button>
-          <button class="conflict-rename-btn" on:click={() => resolveConflict('renameSource')}>{$t(conflictState.target.upload ? 'conflictRenameLocalThenUpload' : 'conflictRenameServerThenDownload')}</button>
-          <button class="confirm-cancel-btn" on:click={() => conflictState = null}>{$t('cancel')}</button>
-        </div>
-
-      {:else if conflictState.mode === 'rename'}
-        <div class="confirm-msg">{$t('conflictRenameTitle')}</div>
-        {#if conflictState.total > 1}
-          <div class="conflict-progress">{conflictState.index + 1} / {conflictState.total}</div>
-        {/if}
-        {#key conflictState.index}
-          <input
-            class="conflict-rename-input"
-            type="text"
-            bind:value={conflictState.inputVal}
-            on:keydown={(e) => { if (e.key === 'Enter') confirmRename(); if (e.key === 'Escape') closeConflict(); }}
-            use:selectBaseName={conflictState.entry?.isDir}
-          />
-        {/key}
-        {#if conflictState.error}
-          <div class="conflict-error">{conflictState.error}</div>
-        {/if}
-        <div class="confirm-actions">
-          <button class="conflict-replace-btn" on:click={confirmRename} disabled={conflictState.busy}>{$t('save')}</button>
-          <button class="confirm-cancel-btn" on:click={skipRename} disabled={conflictState.busy}>{$t('conflictSkip')}</button>
-        </div>
-      {/if}
-
-    </div>
-  </div>
+  <ConflictDialog
+    bind:state={conflictState}
+    onResolve={resolveConflict}
+    onConfirmRename={confirmRename}
+    onSkipRename={skipRename}
+    onClose={closeConflict}
+    onCancel={() => conflictState = null}
+  />
 {/if}
 
 <!-- Rubber-band selection rectangle -->
@@ -2638,8 +2302,7 @@
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-.file-row.drag-target,
-.tree-row.drag-target {
+.file-row.drag-target {
   background: var(--accent-subtle-bg);
   outline: 1px solid var(--accent);
   outline-offset: -1px;
@@ -2971,8 +2634,8 @@
 .file-row:hover { background: var(--bg-hover); }
 /* Hold Delete to delete (v1.8.1 #162): red bar filling the row from left
    to right during the hold, then the row is deleted. */
-.file-row.hold-delete, .tree-row.hold-delete { position: relative; }
-.file-row.hold-delete::after, .tree-row.hold-delete::after {
+.file-row.hold-delete { position: relative; }
+.file-row.hold-delete::after {
   content: '';
   position: absolute;
   inset: 0;
@@ -3064,17 +2727,6 @@
 .fav-row:hover .fav-remove-btn { opacity: 1; }
 .fav-remove-btn:hover { color: var(--danger); }
 
-.rename-input {
-  flex: 1;
-  background: var(--bg-input);
-  border: 1px solid var(--accent);
-  border-radius: 3px;
-  color: var(--text-primary);
-  padding: 1px 6px;
-  font-size: 13px;
-  outline: none;
-}
-
 .empty {
   padding: 40px;
   text-align: center;
@@ -3082,140 +2734,9 @@
   font-size: 13px;
 }
 
-/* ── Context menu ── */
-.context-menu {
-  position: fixed;
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.3);
-  z-index: 1000;
-  overflow: hidden;
-  min-width: 160px;
-}
-.context-menu button {
-  display: flex; align-items: center; gap: 8px;
-  width: 100%; background: none; border: none;
-  color: var(--text-primary); padding: 8px 14px;
-  font-size: 13px; text-align: left; cursor: pointer;
-  transition: background 0.1s;
-}
-.context-menu button:hover:not(:disabled) { background: var(--bg-hover); }
-.context-menu button:disabled { opacity: 0.45; cursor: default; }
-.context-menu button svg { width: 14px; height: 14px; flex-shrink: 0; }
-.context-menu button.danger { color: var(--danger); }
-/* Transfer = the main action of the menu: accent colour (icon solid, label in
-   gradient text when the gradient accent is on - never on the button itself,
-   -webkit-text-fill-color would hide the SVG). */
-.context-menu button.accent { color: var(--accent); font-weight: 600; }
-.context-menu button.accent:hover { background: var(--accent-subtle-bg); }
-:global(html[data-accent-gradient]) .context-menu button.accent .ctx-label {
-  background: var(--accent-gradient);
-  -webkit-background-clip: text;
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-}
-.menu-sep { border: none; border-top: 1px solid var(--border); margin: 3px 0; }
+/* Context menu: components/panel/FileContextMenu.svelte */
 
-/* ── Delete confirmation ── */
-.confirm-overlay {
-  position: fixed;
-  inset: 0;
-  background: rgba(0,0,0,0.5);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1100;
-}
-.confirm-box {
-  background: var(--bg-secondary);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 24px 28px;
-  min-width: 280px;
-  max-width: 90vw;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-  box-shadow: 0 16px 48px rgba(0,0,0,0.4);
-}
-.confirm-icon svg { width: 36px; height: 36px; color: var(--danger); }
-.confirm-icon-neutral svg { color: var(--accent); }
-.confirm-msg { font-size: 15px; font-weight: 600; color: var(--text-primary); }
-.confirm-name {
-  font-size: 12px;
-  color: var(--text-muted);
-  background: var(--bg-hover);
-  border-radius: 4px;
-  padding: 3px 8px;
-  max-width: 240px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.confirm-details {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  max-width: 100%;
-}
-.confirm-details summary {
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  user-select: none;
-  transition: color 0.12s;
-}
-.confirm-details summary::-webkit-details-marker { display: none; }
-.confirm-details summary:hover { color: var(--text-primary); }
-.confirm-details summary:focus-visible { outline: 1px solid var(--accent); }
-.confirm-details-chevron { width: 14px; height: 14px; flex-shrink: 0; transition: transform 0.15s; }
-.confirm-details[open] .confirm-details-chevron { transform: rotate(90deg); }
-.confirm-list {
-  list-style: none;
-  width: 320px;
-  max-width: 100%;
-  max-height: 220px;
-  overflow-y: auto;
-  background: var(--bg-primary);
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 4px 0;
-  text-align: left;
-}
-.confirm-list li {
-  display: flex;
-  align-items: flex-start;
-  padding: 3px 10px;
-  font-size: 12px;
-  color: var(--text-secondary);
-}
-.confirm-list li.is-dir { font-weight: 500; }
-.confirm-list-name { min-width: 0; overflow-wrap: anywhere; line-height: 1.4; }
-.confirm-actions { display: flex; gap: 8px; margin-top: 4px; }
-.confirm-del-btn {
-  background: var(--danger); border: none; border-radius: 5px;
-  color: white; padding: 7px 18px; font-size: 13px; font-weight: 500; cursor: pointer;
-  display: flex; align-items: center; gap: 7px;
-}
-.confirm-del-btn:hover:not(:disabled) { background: var(--danger-hover); }
-.confirm-del-btn:disabled { cursor: default; opacity: 0.85; }
-.confirm-cancel-btn:disabled { cursor: default; opacity: 0.5; }
-.del-spinner {
-  width: 12px; height: 12px; flex-shrink: 0;
-  border: 2px solid rgba(255,255,255,0.35); border-top-color: white; border-radius: 50%;
-  animation: del-spin 0.75s linear infinite;
-}
-@keyframes del-spin { to { transform: rotate(360deg); } }
-.confirm-cancel-btn {
-  background: var(--bg-button); border: 1px solid var(--border); border-radius: 5px;
-  color: var(--text-secondary); padding: 7px 18px; font-size: 13px; cursor: pointer;
-}
-.confirm-cancel-btn:hover:not(:disabled) { background: var(--bg-button-hover); }
+/* Dialogs (delete, conflict, new folder target): components/panel/*Dialog.svelte */
 
 /* ── Refresh animation ── */
 .icon-btn.spinning svg {
@@ -3227,55 +2748,7 @@
   to { transform: rotate(360deg); }
 }
 
-/* ── Conflict resolution ── */
-.conflict-warn-icon svg { width: 36px; height: 36px; color: #f59e0b; }
-.conflict-error {
-  font-size: 12px;
-  color: var(--danger);
-  text-align: center;
-}
-.conflict-progress {
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-top: -4px;
-}
-.conflict-rename-input {
-  width: 100%;
-  background: var(--bg-input);
-  border: 1px solid var(--accent);
-  border-radius: 5px;
-  color: var(--text-primary);
-  font-size: 13px;
-  padding: 6px 10px;
-  outline: none;
-  box-sizing: border-box;
-}
-.conflict-actions { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; margin-top: 4px; }
-.conflict-replace-btn {
-  background: var(--accent-bg); border: none; border-radius: 5px;
-  color: white; padding: 7px 14px; font-size: 13px; font-weight: 500; cursor: pointer;
-}
-.conflict-replace-btn:hover { background: var(--accent-hover-bg); }
-.conflict-rename-btn {
-  background: var(--bg-button); border: 1px solid var(--border); border-radius: 5px;
-  color: var(--text-secondary); padding: 7px 14px; font-size: 13px; cursor: pointer;
-}
-.conflict-rename-btn:hover { background: var(--bg-button-hover); }
-.conflict-partial {
-  font-size: 12px;
-  color: var(--text-secondary);
-  text-align: center;
-  margin-top: -4px;
-}
-
-/* ── Tree view ── */
-.tree-list {
-  flex: 1;
-  overflow-y: auto;
-  overflow-x: hidden;
-  user-select: none;
-}
-
+/* Spinner + "listing..." of the search results (the tree view has its own copy) */
 .tree-loading {
   display: flex;
   align-items: center;
@@ -3288,89 +2761,17 @@
 .tree-loading svg { width: 22px; height: 22px; flex-shrink: 0; }
 .search-listed { font-size: 12px; }
 
-.tree-row {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 26px;
-  padding-right: 10px;
-  font-size: 13px;
-  cursor: pointer;
-  border-bottom: 1px solid var(--border-subtle);
-  color: var(--text-primary);
-  transition: background 0.08s;
-  white-space: nowrap;
-  overflow: hidden;
-}
-.tree-row:hover { background: var(--bg-hover); }
-.tree-row.tree-active {
-  background: var(--accent-subtle-bg);
-  color: var(--accent);
-  font-weight: 600;
-}
-
-.tree-toggle {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-  padding: 0;
-  border-radius: 3px;
-  transition: color 0.1s, background 0.1s;
-}
-.tree-toggle:hover { color: var(--text-primary); background: var(--bg-button-hover); }
-.tree-toggle svg { width: 14px; height: 14px; }
-.tree-active .tree-toggle { color: var(--accent); }
-
-.tree-leaf-dot {
-  font-size: 16px;
-  line-height: 1;
-  color: var(--border);
-}
-
-.tree-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  flex: 1;
-}
-
 /* Name already taken while renaming: red input + message under it, red
    dashed outline on the entry that already has the name */
-.rename-input.conflict,
-.tree-rename-input.conflict,
 .new-folder-row input.conflict {
   border-color: var(--danger);
   box-shadow: 0 0 0 1px var(--danger);
 }
-.file-row.renaming,
-.tree-row.renaming { overflow: visible; }
-.file-row.renaming .col-name,
-.tree-row.renaming .tree-name { overflow: visible; position: relative; }
-.file-row .rename-msg { left: 22px; }
+.file-row.renaming { overflow: visible; }
+.file-row.renaming .col-name { overflow: visible; position: relative; }
+.file-row :global(.rename-msg) { left: 22px; }
 /* The row grows to make room for the message: the rows under it stay readable */
 .file-row.has-msg { padding-bottom: 28px; }
-.tree-row.has-msg { height: 52px; padding-bottom: 26px; }
-.rename-msg {
-  position: absolute;
-  top: calc(100% + 4px);
-  left: 0;
-  z-index: 20;
-  padding: 2px 8px;
-  border: 1px solid var(--danger);
-  border-radius: 3px;
-  background: var(--bg-secondary);
-  color: var(--danger);
-  font-size: 12px;
-  font-weight: 600;
-  white-space: nowrap;
-  pointer-events: none;
-}
 .new-folder-row button:disabled { opacity: 0.5; cursor: default; }
 .new-item-msg {
   padding: 4px 10px 6px;
@@ -3381,62 +2782,10 @@
   font-weight: 600;
   flex-shrink: 0;
 }
-.file-row.rename-dup,
-.tree-row.rename-dup {
+.file-row.rename-dup {
   outline: 1px dashed var(--danger);
   outline-offset: -2px;
 }
-
-.tree-rename-input {
-  background: var(--bg-input);
-  border: 1px solid var(--accent);
-  border-radius: 3px;
-  color: var(--text-primary);
-  font-size: 13px;
-  padding: 1px 5px;
-  outline: none;
-  width: 160px;
-  max-width: 100%;
-}
-
-.tree-toggle-spacer {
-  width: 18px;
-  height: 18px;
-  flex-shrink: 0;
-}
-
-.tree-file-row { color: var(--text-secondary); }
-.tree-file-row:hover { color: var(--text-primary); }
-.tree-file-row:hover .tree-transfer-btn { opacity: 1; }
-.tree-selected { background: var(--accent-subtle-bg); color: var(--accent); }
-.tree-selected .tree-transfer-btn { opacity: 1; }
-
-.tree-file-size {
-  font-size: 11px;
-  color: var(--text-muted);
-  flex-shrink: 0;
-  margin-left: auto;
-  padding-right: 4px;
-}
-
-.tree-transfer-btn {
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: none;
-  border: none;
-  color: var(--accent);
-  cursor: pointer;
-  border-radius: 3px;
-  padding: 0;
-  opacity: 0;
-  transition: opacity 0.15s, background 0.1s;
-}
-.tree-transfer-btn svg { width: 14px; height: 14px; }
-.tree-transfer-btn:hover { background: var(--accent-subtle-bg); }
 
 .tree-spin {
   animation: tree-spin-anim 0.8s linear infinite;

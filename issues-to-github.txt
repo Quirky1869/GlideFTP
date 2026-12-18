@@ -1467,3 +1467,23 @@ are indented (.sub-row). Width and height are now one
 one reset button for both). No setting was added or removed.
 
 ---
+#164
+Title: [BUG] Delete key did nothing on a file clicked in the tree view
+Labels: bug, file-browser
+Version fixed: v1.8.1
+Description:
+In the tree view, clicking a file highlighted it but did not make it the
+selection used by the keyboard: Delete (and hold Delete, F2, Ctrl+C / X)
+did nothing. Only a right-click selected it. Worse, after a right-click on a
+file then a click on a folder, the old file stayed selected, so Delete would
+have acted on it.
+
+Solution (closing comment):
+Fixed in v1.8.1.
+
+FileBrowser.svelte treeRowClick(): a click on a file row sets the selection
+to that file (same entry object as the right-click, treeEntry(node)); a
+click on a folder opens it and clears the selection, so a key never acts on
+a file clicked before.
+
+---
