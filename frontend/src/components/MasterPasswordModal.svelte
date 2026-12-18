@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // v1.8.1 - Settings > Sécurité: turn on / change / turn off the master
   // password. mode: 'enable' | 'change' | 'disable'.
   import { t } from '../i18n/index.js';
@@ -87,7 +89,7 @@
   on:click={(e) => { if (downOnBackdrop && e.target === e.currentTarget && !busy) onCancel(); }}
   on:keydown={keydown}
 >
-  <form class="mp-box" use:trapFocus role="dialog" aria-modal="true" aria-labelledby="mp-title" on:submit|preventDefault={submit}>
+  <form in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="mp-box" use:trapFocus role="dialog" aria-modal="true" aria-labelledby="mp-title" on:submit|preventDefault={submit}>
     <div class="mp-title" id="mp-title">{title}</div>
 
     {#if mode === 'enable'}

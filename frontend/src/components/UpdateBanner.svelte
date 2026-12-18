@@ -4,6 +4,8 @@
   // the bottom of the window, right above the queue when that is open, and
   // the Settings / Sites overlays (position: fixed) cover it.
   import { t } from '../i18n/index.js';
+  import { jellyRise } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   import { updateInfo, skipUpdateVersion, openUpdateLink } from '../stores/update.js';
   import { notify } from '../stores/notify.js';
   import { openReleaseNotes } from '../stores/releaseNotes.js';
@@ -41,7 +43,10 @@
 </script>
 
 {#if $updateInfo}
-  <div class="update-banner" role="status">
+  <!-- Rises with the queue's jelly bounce (v1.8.2 #168), real update or
+       Settings test alike; animations off = the old quick fade-in. -->
+  <div class="update-banner" class:pop={!$animationsOn} role="status"
+    transition:jellyRise|global={{ enabled: $animationsOn, duration: 560, ratio: 0.2, max: 8 }}>
     <svg class="update-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
     <span class="update-text">
       {#if $updateInfo.preview}<span class="update-preview">{$t('updatePreviewTag')}</span>{/if}
@@ -82,6 +87,8 @@
   border-top: 2px solid transparent;
   color: var(--text-primary);
   font-size: 13px;
+}
+.update-banner.pop {
   animation: update-in 0.25s ease;
 }
 @keyframes update-in {

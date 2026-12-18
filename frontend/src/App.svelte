@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from './utils/motion.js';
+  import { animationsOn } from './stores/settings.js';
   import { onMount } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from './i18n/index.js';
@@ -17,6 +19,7 @@
     disconnect,
   } from './stores/connection.js';
   import { transfers, queueVisible, initTransfers, completedTransfer } from './stores/transfers.js';
+  import { initCmdLog } from './stores/cmdlog.js';
   import { trapFocus } from './utils/focusTrap.js';
   import ConnectionBar from './components/ConnectionBar.svelte';
   import FileBrowser from './components/FileBrowser.svelte';
@@ -90,6 +93,7 @@
     lastDefaultLocalDir = s?.defaultLocalDir || '';
     lastShowHidden = !!s?.showHiddenFiles;
     await initLocalDir(lastDefaultLocalDir);
+    initCmdLog();
     await initTransfers();
     loadFavorites();
     initOpenFile();
@@ -150,6 +154,24 @@
         e.preventDefault();
         if (k === 'o') toggleCompare();
         else toggleSyncBrowsing();
+      }
+      return;
+    }
+    // Ctrl+Tab / Ctrl+Shift+Tab = next / previous connection tab, like a web
+    // browser (v1.8.2 #170), looping at both ends; also from a field, but not
+    // with a window or panel open on top.
+    // WebKitGTK reports Shift+Tab as GTK's "ISO_Left_Tab" key, not "Tab":
+    // check the physical key (code) and keyCode too.
+    const isTab = e.key === 'Tab' || e.key === 'ISO_Left_Tab' || e.code === 'Tab' || e.keyCode === 9;
+    if (ctrl && !e.altKey && isTab) {
+      const inDialog = e.target?.closest?.('[role="dialog"]');
+      const overlay = showShortcuts || $preview || showSettings || showSiteManager || $notification || $transferGuard || $syncPrompt || $releaseNotes || $queueDoneCountdown;
+      if ($connections.length > 1 && !inDialog && !overlay) {
+        e.preventDefault();
+        const i = $connections.findIndex(c => c.id === $activeConnectionId);
+        const n = $connections.length;
+        const next = $connections[(i + (e.shiftKey ? -1 : 1) + n) % n];
+        if (next && next.id !== $activeConnectionId) switchTab(next.id);
       }
       return;
     }
@@ -410,7 +432,7 @@
   <!-- ── Disconnect-all confirmation ───────────────────────────── -->
   {#if showDisconnectConfirm}
     <div class="dc-overlay" on:click|self={() => showDisconnectConfirm = false}>
-      <div class="dc-box" use:trapFocus>
+      <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="dc-box" use:trapFocus>
         <div class="dc-title">{$t('multiDisconnectTitle')}</div>
         <div class="dc-msg">{$connections.length} {$t('multiDisconnectMsg')}</div>
         <div class="dc-actions">

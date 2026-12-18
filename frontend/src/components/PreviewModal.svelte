@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // Quick preview window (Space in a file panel): an image, a PDF or the
   // start of a text file. Space handling is in stores/preview.js; Escape /
   // ✕ / click outside close it too.
@@ -37,7 +39,7 @@
 </script>
 
 <div class="pv-overlay" on:click|self={closePreview}>
-  <div
+  <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }}
     class="pv-box"
     bind:this={box}
     tabindex="-1"

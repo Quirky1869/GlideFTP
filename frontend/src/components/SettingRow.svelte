@@ -19,6 +19,12 @@
   export let onReset = undefined;    // overrides resetSetting(setting)
   export let reset = true;           // false = never a ↺
   export let toggle = false;         // on/off switch bound to `setting`
+  // The knob's jelly animation (v1.8.2 #168) plays only when the value
+  // changes after the row is shown (click, ↺, import), never when Settings
+  // opens: `moved` gives the knob its animation from then on.
+  let moved = false;
+  let lastValue = value;
+  $: if (toggle && value !== lastValue) { lastValue = value; moved = true; }
   export let sub = false;            // depends on the row above: indented
   export let disabled = false;       // greyed, not clickable
 
@@ -42,6 +48,7 @@
       type="button"
       class="sw"
       class:on={value}
+      class:moved
       on:click={() => ctx.toggle(setting)}
       aria-pressed={value}
     ><span class="sw-knob"></span></button>
@@ -115,4 +122,25 @@
   pointer-events: none;
 }
 .sw.on .sw-knob { transform: translateX(18px); }
+
+/* Jelly knob (v1.8.2 #168): stretches while it travels, goes a little too
+   far, squashes against the end and settles. Off with the animations setting. */
+.sw.moved .sw-knob { animation: sw-knob-off 0.36s ease-out; }
+.sw.moved.on .sw-knob { animation: sw-knob-on 0.36s ease-out; }
+:global(html[data-no-anim]) .sw.moved.on .sw-knob,
+:global(html[data-no-anim]) .sw.moved .sw-knob { animation: none; } /* must outweigh .sw.moved.on */
+@keyframes sw-knob-on {
+  0%   { transform: translateX(0)    scale(1, 1); }
+  40%  { transform: translateX(11px) scale(1.4, 0.8); }
+  65%  { transform: translateX(21px) scale(0.85, 1.12); }
+  82%  { transform: translateX(17px) scale(1.06, 0.95); }
+  100% { transform: translateX(18px) scale(1, 1); }
+}
+@keyframes sw-knob-off {
+  0%   { transform: translateX(18px) scale(1, 1); }
+  40%  { transform: translateX(7px)  scale(1.4, 0.8); }
+  65%  { transform: translateX(-3px) scale(0.85, 1.12); }
+  82%  { transform: translateX(1px)  scale(1.06, 0.95); }
+  100% { transform: translateX(0)    scale(1, 1); }
+}
 </style>

@@ -19,6 +19,33 @@ type SFTPClient struct {
 	cfg    Config
 	ssh    *gossh.Client
 	client *gsftp.Client
+	log    *sessionLog // command log (nil = none)
+}
+
+// setLog tags the client's command log (connection id + host).
+func (c *SFTPClient) setLog(l *sessionLog) { c.log = l }
+
+// SFTP has no text commands: the log shows each request with the name of
+// its SFTP packet (READDIR, REMOVE, RENAME...) and its result.
+func (c *SFTPClient) logged(lg *sessionLog, cmd string, f func() error) error {
+	lg.cmd(cmd)
+	err := f()
+	if err != nil {
+		lg.err(err)
+	} else {
+		lg.reply("OK")
+	}
+	return err
+}
+
+func authName(t AuthType) string {
+	switch t {
+	case AuthSSHKey:
+		return "publickey"
+	case AuthInteractive:
+		return "keyboard-interactive"
+	}
+	return "password"
 }
 
 func NewSFTPClient(cfg Config) *SFTPClient {
@@ -42,23 +69,33 @@ func (c *SFTPClient) Connect() error {
 	}
 
 	sshCfg := &gossh.ClientConfig{
-		User:            user,
-		Auth:            authMethods,
-		HostKeyCallback: gossh.InsecureIgnoreHostKey(),
-		Timeout:         timeout,
+		User: user,
+		Auth: authMethods,
+		// Still accepts any key (backlog point 1): only logs its fingerprint.
+		HostKeyCallback: func(_ string, _ net.Addr, key gossh.PublicKey) error {
+			c.log.info("hostKey", key.Type()+" "+gossh.FingerprintSHA256(key))
+			return nil
+		},
+		Timeout: timeout,
 	}
 
 	addr := fmt.Sprintf("%s:%d", c.cfg.Host, c.cfg.Port)
+	c.log.info("connecting", addr)
+	c.log.info("sshAuth", user+" ("+authName(c.cfg.AuthType)+")")
 	sshConn, err := gossh.Dial("tcp", addr, sshCfg)
 	if err != nil {
+		c.log.err(err)
 		return fmt.Errorf("SSH connection failed: %w", err)
 	}
+	c.log.info("sshConnected", string(sshConn.ServerVersion()))
 
 	sftpClient, err := gsftp.NewClient(sshConn)
 	if err != nil {
+		c.log.err(err)
 		sshConn.Close()
 		return fmt.Errorf("SFTP session failed: %w", err)
 	}
+	c.log.info("sftpReady", "")
 
 	c.ssh = sshConn
 	c.client = sftpClient
@@ -125,6 +162,9 @@ func (c *SFTPClient) Keepalive() error {
 }
 
 func (c *SFTPClient) Disconnect() error {
+	if c.ssh != nil {
+		c.log.info("disconnected", "")
+	}
 	if c.client != nil {
 		c.client.Close()
 		c.client = nil
@@ -138,13 +178,20 @@ func (c *SFTPClient) Disconnect() error {
 }
 
 func (c *SFTPClient) ListDir(path string) ([]RemoteFileEntry, error) {
+	return c.listDir(path, c.log)
+}
+
+func (c *SFTPClient) listDir(path string, lg *sessionLog) ([]RemoteFileEntry, error) {
 	if c.client == nil {
 		return nil, fmt.Errorf("not connected")
 	}
+	lg.cmd("READDIR " + path)
 	entries, err := c.client.ReadDir(path)
 	if err != nil {
+		lg.err(err)
 		return nil, err
 	}
+	lg.info("listing", fmt.Sprint(len(entries)))
 	var result []RemoteFileEntry
 	for _, e := range entries {
 		result = append(result, RemoteFileEntry{
@@ -171,19 +218,28 @@ func (c *SFTPClient) OpenLister() (Lister, error) {
 	if c.client == nil {
 		return nil, fmt.Errorf("not connected")
 	}
-	return sftpLister{c}, nil
+	return sftpLister{c, c.log.quietCopy()}, nil
 }
 
-type sftpLister struct{ c *SFTPClient }
+// sftpLister logs quietly: a folder's lines are shown only if it fails.
+type sftpLister struct {
+	c   *SFTPClient
+	log *sessionLog
+}
 
-func (l sftpLister) ListDir(path string) ([]RemoteFileEntry, error) { return l.c.ListDir(path) }
-func (l sftpLister) Close() error                                    { return nil }
+func (l sftpLister) ListDir(path string) ([]RemoteFileEntry, error) {
+	l.log.begin()
+	entries, err := l.c.listDir(path, l.log)
+	l.log.end(err, nil)
+	return entries, err
+}
+func (l sftpLister) Close() error { return nil }
 
 func (c *SFTPClient) MkDir(path string) error {
 	if c.client == nil {
 		return fmt.Errorf("not connected")
 	}
-	return c.client.MkdirAll(path)
+	return c.logged(c.log, "MKDIR "+path, func() error { return c.client.MkdirAll(path) })
 }
 
 func (c *SFTPClient) Delete(path string) error {
@@ -192,19 +248,24 @@ func (c *SFTPClient) Delete(path string) error {
 	}
 	info, err := c.client.Stat(path)
 	if err != nil {
+		c.log.cmd("STAT " + path)
+		c.log.err(err)
 		return err
 	}
 	if info.IsDir() {
 		return c.deleteDir(path)
 	}
-	return c.client.Remove(path)
+	return c.logged(c.log, "REMOVE "+path, func() error { return c.client.Remove(path) })
 }
 
 func (c *SFTPClient) deleteDir(path string) error {
+	c.log.cmd("READDIR " + path)
 	entries, err := c.client.ReadDir(path)
 	if err != nil {
+		c.log.err(err)
 		return err
 	}
+	c.log.info("listing", fmt.Sprint(len(entries)))
 	for _, e := range entries {
 		full := path + "/" + e.Name()
 		if e.IsDir() {
@@ -212,19 +273,19 @@ func (c *SFTPClient) deleteDir(path string) error {
 				return err
 			}
 		} else {
-			if err := c.client.Remove(full); err != nil {
+			if err := c.logged(c.log, "REMOVE "+full, func() error { return c.client.Remove(full) }); err != nil {
 				return err
 			}
 		}
 	}
-	return c.client.RemoveDirectory(path)
+	return c.logged(c.log, "RMDIR "+path, func() error { return c.client.RemoveDirectory(path) })
 }
 
 func (c *SFTPClient) Rename(oldPath, newPath string) error {
 	if c.client == nil {
 		return fmt.Errorf("not connected")
 	}
-	return c.client.Rename(oldPath, newPath)
+	return c.logged(c.log, "RENAME "+oldPath+" "+newPath, func() error { return c.client.Rename(oldPath, newPath) })
 }
 
 func (c *SFTPClient) CurrentDir() (string, error) {
@@ -240,10 +301,12 @@ func (c *SFTPClient) Upload(ctx context.Context, localPath, remotePath string, p
 
 // UploadFrom sends localPath from byte offset (0 = whole file): a resumed
 // upload keeps the first offset bytes of the remote file and writes after them.
-func (c *SFTPClient) UploadFrom(ctx context.Context, localPath, remotePath string, offset int64, progress func(sent, total int64)) error {
+func (c *SFTPClient) UploadFrom(ctx context.Context, localPath, remotePath string, offset int64, progress func(sent, total int64)) (err error) {
 	if c.client == nil {
 		return fmt.Errorf("not connected")
 	}
+	c.log.cmd(transferCmd("WRITE", remotePath, offset))
+	defer func() { c.logTransferEnd(ctx, err) }()
 	f, err := os.Open(localPath)
 	if err != nil {
 		return err
@@ -291,10 +354,12 @@ func (c *SFTPClient) Download(ctx context.Context, remotePath, localPath string,
 }
 
 // DownloadFrom fetches remotePath from byte offset (0 = whole file).
-func (c *SFTPClient) DownloadFrom(ctx context.Context, remotePath, localPath string, offset int64, progress func(received, total int64)) error {
+func (c *SFTPClient) DownloadFrom(ctx context.Context, remotePath, localPath string, offset int64, progress func(received, total int64)) (err error) {
 	if c.client == nil {
 		return fmt.Errorf("not connected")
 	}
+	c.log.cmd(transferCmd("READ", remotePath, offset))
+	defer func() { c.logTransferEnd(ctx, err) }()
 	src, err := c.client.Open(remotePath)
 	if err != nil {
 		return err
@@ -330,9 +395,33 @@ func (c *SFTPClient) RemoteSize(path string) (int64, error) {
 	if c.client == nil {
 		return 0, fmt.Errorf("not connected")
 	}
-	info, err := c.client.Stat(path)
-	if err != nil {
-		return 0, err
+	var size int64
+	err := c.logged(c.log, "STAT "+path, func() error {
+		info, err := c.client.Stat(path)
+		if err == nil {
+			size = info.Size()
+		}
+		return err
+	})
+	return size, err
+}
+
+// transferCmd is the log line of an SFTP transfer ("READ /a/b.mkv", with
+// the offset when it resumes).
+func transferCmd(op, path string, offset int64) string {
+	if offset > 0 {
+		return fmt.Sprintf("%s %s (offset %d)", op, path, offset)
 	}
-	return info.Size(), nil
+	return op + " " + path
+}
+
+func (c *SFTPClient) logTransferEnd(ctx context.Context, err error) {
+	switch {
+	case err == nil:
+		c.log.reply("OK")
+	case transferFailure(ctx, err) == nil:
+		c.log.info("stopped", "")
+	default:
+		c.log.err(err)
+	}
 }

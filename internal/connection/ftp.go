@@ -21,13 +21,27 @@ type FTPClient struct {
 	cfg  Config
 	mu   sync.Mutex
 	conn *goftp.ServerConn // for control operations (ListDir, MkDir, Delete, Rename)
+	log  *sessionLog       // command log of the control connection (nil = none)
 }
 
 func NewFTPClient(cfg Config) *FTPClient {
 	return &FTPClient{cfg: cfg}
 }
 
-func (c *FTPClient) dial() (*goftp.ServerConn, error) {
+// setLog tags the client's command log (connection id + host).
+func (c *FTPClient) setLog(l *sessionLog) { c.log = l }
+
+// isServerReply reports whether err is a server reply (already in the
+// command log through the wire, no need to log it twice).
+func isServerReply(err error) bool {
+	var tpErr *textproto.Error
+	return errors.As(err, &tpErr)
+}
+
+// dial opens a connection and logs in. lg receives its command log: c.log
+// for the control connection, a quiet copy for a search worker or a
+// transfer (see sessionLog), nil for none.
+func (c *FTPClient) dial(lg *sessionLog) (*goftp.ServerConn, error) {
 	timeout := time.Duration(c.cfg.TimeoutSec) * time.Second
 	if timeout == 0 {
 		timeout = 30 * time.Second
@@ -59,10 +73,17 @@ func (c *FTPClient) dial() (*goftp.ServerConn, error) {
 	if c.cfg.Encryption == EncryptionTLS || c.cfg.Encryption == EncryptionFTPES {
 		opts = append(opts, goftp.DialWithExplicitTLS(nil))
 	}
+	if lg != nil {
+		opts = append(opts, goftp.DialWithDebugOutput(&ftpWire{log: lg}))
+	}
 
 	addr := fmt.Sprintf("%s:%d", c.cfg.Host, c.cfg.Port)
+	lg.info("connecting", addr)
 	conn, err := goftp.Dial(addr, opts...)
 	if err != nil {
+		if !isServerReply(err) {
+			lg.err(err)
+		}
 		return nil, fmt.Errorf("connection failed: %w", err)
 	}
 
@@ -74,6 +95,9 @@ func (c *FTPClient) dial() (*goftp.ServerConn, error) {
 	}
 
 	if err := conn.Login(user, pass); err != nil {
+		if !isServerReply(err) {
+			lg.err(err)
+		}
 		conn.Quit()
 		return nil, fmt.Errorf("login failed: %w", err)
 	}
@@ -106,7 +130,7 @@ func (c *idleTimeoutConn) Write(b []byte) (int, error) {
 func (c *FTPClient) BoundedIO() bool { return true }
 
 func (c *FTPClient) Connect() error {
-	conn, err := c.dial()
+	conn, err := c.dial(c.log)
 	if err != nil {
 		return err
 	}
@@ -150,7 +174,8 @@ func isConnLost(err error) bool {
 // dial + login). Paths are always absolute, so no state needs restoring.
 // Caller must hold c.mu.
 func (c *FTPClient) reconnectLocked() error {
-	conn, err := c.dial()
+	c.log.info("reconnecting", "")
+	conn, err := c.dial(c.log)
 	if err != nil {
 		return err
 	}
@@ -176,6 +201,9 @@ func (c *FTPClient) control(op func(conn *goftp.ServerConn) error) error {
 	if !isConnLost(err) {
 		return err
 	}
+	if !isServerReply(err) {
+		c.log.err(err)
+	}
 	if rerr := c.reconnectLocked(); rerr != nil {
 		return err
 	}
@@ -196,6 +224,9 @@ func (c *FTPClient) Keepalive() error {
 	}
 	err := c.conn.NoOp()
 	if isConnLost(err) {
+		if !isServerReply(err) {
+			c.log.err(err)
+		}
 		return c.reconnectLocked()
 	}
 	return err
@@ -254,22 +285,28 @@ func ftpEntries(path string, entries []*goftp.Entry) []RemoteFileEntry {
 type ftpLister struct {
 	c    *FTPClient
 	conn *goftp.ServerConn
+	log  *sessionLog // quiet: a folder's lines are shown only if it fails
 }
 
 func (c *FTPClient) OpenLister() (Lister, error) {
-	conn, err := c.dial()
+	lg := c.log.quietCopy()
+	lg.begin()
+	conn, err := c.dial(lg)
+	lg.end(err, nil)
 	if err != nil {
 		return nil, err
 	}
-	return &ftpLister{c: c, conn: conn}, nil
+	return &ftpLister{c: c, conn: conn, log: lg}, nil
 }
 
 // ListDir reconnects and retries once if the server dropped this connection,
 // like FTPClient.control does for the main one.
-func (l *ftpLister) ListDir(path string) ([]RemoteFileEntry, error) {
+func (l *ftpLister) ListDir(path string) (_ []RemoteFileEntry, err error) {
+	l.log.begin()
+	defer func() { l.log.end(err, nil) }()
 	entries, err := l.conn.List(path)
 	if isConnLost(err) {
-		if conn, derr := l.c.dial(); derr == nil {
+		if conn, derr := l.c.dial(l.log); derr == nil {
 			go l.conn.Quit()
 			l.conn = conn
 			entries, err = l.conn.List(path)
@@ -329,7 +366,7 @@ func (c *FTPClient) Upload(ctx context.Context, localPath, remotePath string, pr
 // UploadFrom sends localPath from byte offset (0 = whole file). A resumed
 // upload appends to the partial remote file (APPE, the most widely
 // supported way to resume an upload).
-func (c *FTPClient) UploadFrom(ctx context.Context, localPath, remotePath string, offset int64, progress func(sent, total int64)) error {
+func (c *FTPClient) UploadFrom(ctx context.Context, localPath, remotePath string, offset int64, progress func(sent, total int64)) (err error) {
 	c.mu.Lock()
 	connected := c.conn != nil
 	c.mu.Unlock()
@@ -337,7 +374,11 @@ func (c *FTPClient) UploadFrom(ctx context.Context, localPath, remotePath string
 		return fmt.Errorf("not connected")
 	}
 
-	conn, err := c.dial()
+	lg := c.log.quietCopy()
+	lg.begin()
+	defer func() { endTransferLog(lg, ctx, err) }()
+
+	conn, err := c.dial(lg)
 	if err != nil {
 		return err
 	}
@@ -361,9 +402,11 @@ func (c *FTPClient) UploadFrom(ctx context.Context, localPath, remotePath string
 
 	pr := &progressReader{ctx: ctx, r: f, total: info.Size(), sent: offset, cb: progress}
 	if offset > 0 {
-		return conn.Append(remotePath, pr)
+		err = conn.Append(remotePath, pr)
+	} else {
+		err = conn.Stor(remotePath, pr)
 	}
-	return conn.Stor(remotePath, pr)
+	return err
 }
 
 // Download opens a dedicated FTP connection for this transfer so multiple downloads
@@ -374,7 +417,7 @@ func (c *FTPClient) Download(ctx context.Context, remotePath, localPath string, 
 
 // DownloadFrom fetches remotePath from byte offset (0 = whole file) with
 // REST + RETR, writing after the first offset bytes of the local file.
-func (c *FTPClient) DownloadFrom(ctx context.Context, remotePath, localPath string, offset int64, progress func(received, total int64)) error {
+func (c *FTPClient) DownloadFrom(ctx context.Context, remotePath, localPath string, offset int64, progress func(received, total int64)) (err error) {
 	c.mu.Lock()
 	connected := c.conn != nil
 	c.mu.Unlock()
@@ -382,7 +425,11 @@ func (c *FTPClient) DownloadFrom(ctx context.Context, remotePath, localPath stri
 		return fmt.Errorf("not connected")
 	}
 
-	conn, err := c.dial()
+	lg := c.log.quietCopy()
+	lg.begin()
+	defer func() { endTransferLog(lg, ctx, err) }()
+
+	conn, err := c.dial(lg)
 	if err != nil {
 		return err
 	}
@@ -400,7 +447,7 @@ func (c *FTPClient) DownloadFrom(ctx context.Context, remotePath, localPath stri
 	if err != nil {
 		return err
 	}
-	defer resp.Close()
+	defer resp.Close() // reads the final reply (226), before the log is closed (defers run last-in first-out)
 
 	if err := os.MkdirAll(filepath.Dir(localPath), 0755); err != nil {
 		return err
@@ -413,6 +460,25 @@ func (c *FTPClient) DownloadFrom(ctx context.Context, remotePath, localPath stri
 
 	pw := &progressWriter{ctx: ctx, w: f, total: size, received: offset, cb: progress}
 	_, err = io.Copy(pw, resp)
+	return err
+}
+
+// endTransferLog closes the quiet log of a dedicated transfer connection.
+func endTransferLog(lg *sessionLog, ctx context.Context, err error) {
+	failure := transferFailure(ctx, err)
+	if err != nil && failure == nil {
+		lg.info("stopped", "")
+	}
+	lg.end(failure, keepTransferLines)
+}
+
+// transferFailure is the error to show for a transfer's log: a transfer
+// stopped by the user (cancel, pause) isn't a failure, its full exchange
+// isn't needed.
+func transferFailure(ctx context.Context, err error) error {
+	if err != nil && ctx != nil && ctx.Err() != nil {
+		return nil
+	}
 	return err
 }
 

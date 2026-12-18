@@ -2,7 +2,8 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
 
 export function trapFocus(node) {
   function handleKeydown(e) {
-    if (e.key !== 'Tab') return;
+    // WebKitGTK may report Shift+Tab as "ISO_Left_Tab": check the physical key too.
+    if (e.key !== 'Tab' && e.key !== 'ISO_Left_Tab' && e.code !== 'Tab') return;
     const els = [...node.querySelectorAll(FOCUSABLE)];
     if (els.length === 0) return;
     const first = els[0];

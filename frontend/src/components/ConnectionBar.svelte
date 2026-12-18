@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../i18n/index.js';
@@ -377,7 +379,7 @@
   {/if}
 
   {#if quickConnectDialog}
-    <div class="quick-dialog" use:trapFocus>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="quick-dialog" use:trapFocus>
       <p class="quick-dialog-title">{$t('keepOrReplaceTitle')}</p>
       <p class="quick-dialog-host">{quickConnectDialog.cfg.host}</p>
       <div class="quick-dialog-btns">

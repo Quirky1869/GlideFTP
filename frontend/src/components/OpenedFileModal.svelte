@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // UI of the "Open with default application" feature (stores/openfile.js):
   // download-in-progress box, "file modified - send back?" / conflict prompts,
   // "no application for this file type" dialog, and a discreet toast.
@@ -55,7 +57,7 @@
 
 {#if prompt}
   <div class="of-overlay">
-    <div class="of-box" use:trapFocus on:keydown={onPromptKeydown} role="dialog">
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="of-box" use:trapFocus on:keydown={onPromptKeydown} role="dialog">
       {#if prompt.mode === 'conflict'}
         <div class="of-title of-title-warn">{$t('remoteFileChangedTitle')}</div>
         <div class="of-message">{fill($t('remoteFileChanged'), { name: prompt.file.name, host: prompt.file.host })}</div>
@@ -88,7 +90,7 @@
 
 {#if $noAppPrompt}
   <div class="of-overlay" on:click|self={() => noAppPrompt.set(null)}>
-    <div class="of-box" use:trapFocus on:keydown={onNoAppKeydown} role="dialog">
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="of-box" use:trapFocus on:keydown={onNoAppKeydown} role="dialog">
       <div class="of-title">{$t('noDefaultApp')}</div>
       <div class="of-message">{$noAppPrompt.name}</div>
       <div class="of-actions">

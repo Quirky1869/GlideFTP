@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // Explains the search index option (internal/searchindex).
   // mode 'intro': shown once on the first launch on this device - Enable / No thanks.
   // mode 'info': re-opened from the "?" next to the option in Settings > Recherche - Close.
@@ -23,7 +25,7 @@
 </script>
 
 <div class="si-overlay">
-  <div class="si-box" use:trapFocus on:keydown={onKeydown} role="dialog">
+  <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="si-box" use:trapFocus on:keydown={onKeydown} role="dialog">
     <div class="si-title">{$t('searchIndexIntroTitle')}</div>
     <ul class="si-points">
       <li>{$t('searchIndexIntroWhat')}</li>

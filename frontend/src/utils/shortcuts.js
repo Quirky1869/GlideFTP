@@ -38,6 +38,8 @@ export const SHORTCUT_GROUPS = [
   {
     title: 'scGroupApp',
     items: [
+      { keys: [['Ctrl', 'kTab']], label: 'scNextTab' },
+      { keys: [['Ctrl', 'kShift', 'kTab']], label: 'scPrevTab' },
       { keys: [['F1']], label: 'scShortcuts' },
       { keys: [['kEsc']], label: 'scClose' },
     ],

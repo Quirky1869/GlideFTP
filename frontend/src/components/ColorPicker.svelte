@@ -2,7 +2,12 @@
   import { onMount } from 'svelte';
   import { t } from '../i18n/index.js';
   import { gradientAngle, DEFAULT_GRADIENT_ANGLE } from '../stores/settings.js';
+  import { jellySlide, slidingPill } from '../utils/motion.js';
 
+  // Interface animations (v1.8.2 #168): given by SettingsPanel (its form, so a
+  // switch not saved yet already counts). Off = the old quick slide-in.
+  export let anim = true;
+  const animAtOpen = anim;
   export let value = '#5B8AF5';
   export let gradient = false;      // accent gradient on/off
   export let value2 = '#C15BF5';    // gradient end color
@@ -85,8 +90,16 @@
     setHsv(i, Number(cols[i].h), cols[i].s, cols[i].v);
   }
 
+  // Swap animation: each chip's content comes from the other chip's place.
+  let resultRow;
+  let swapFlip = 0; // 1 / 2 alternate so the keyframes replay
+  let swapD = 0;
   function swapColors() {
     cols = [cols[1], cols[0]];
+    if (!anim || !resultRow) return;
+    const chips = resultRow.querySelectorAll('.chip');
+    if (chips.length === 2) swapD = chips[1].offsetLeft - chips[0].offsetLeft;
+    swapFlip = swapFlip === 1 ? 2 : 1;
   }
 
   function onAngleChange() {
@@ -323,7 +336,7 @@
 
 <div class="cp-backdrop" on:click|self={onClose}></div>
 
-<div class="cp-panel">
+<div class="cp-panel" class:slide-in={!animAtOpen} transition:jellySlide|global={{ enabled: anim, shadow: 0.5 }}>
   <div class="cp-header">
     <span class="cp-title">{$t('colorPickerTitle')}</span>
     <button class="close-btn" on:click={onClose}>✕</button>
@@ -332,7 +345,8 @@
   <div class="cp-body">
 
     <!-- Uni / Dégradé: the tab shown when saving is the mode applied -->
-    <div class="seg tabs" role="tablist">
+    <div class="seg tabs" role="tablist" use:slidingPill={{ item: '.seg-btn', pill: '.seg-pill' }}>
+      <span class="seg-pill" aria-hidden="true"></span>
       <button type="button" role="tab" class="seg-btn" class:active={tab === 'solid'} aria-selected={tab === 'solid'} on:click={() => tab = 'solid'}>
         <span class="tab-dot" style="background: {cols[0].hex}"></span>{$t('colorTabSolid')}
       </button>
@@ -352,7 +366,8 @@
         ></canvas>
       </div>
 
-      <div class="seg small" style="--cur: {cols[0].hex}; --cur-subtle: rgba({cols[0].r}, {cols[0].g}, {cols[0].b}, 0.18)">
+      <div class="seg small" style="--cur: {cols[0].hex}; --cur-subtle: rgba({cols[0].r}, {cols[0].g}, {cols[0].b}, 0.18)" use:slidingPill={{ item: '.seg-btn', pill: '.seg-pill' }}>
+        <span class="seg-pill" aria-hidden="true"></span>
         <button type="button" class="seg-btn" class:active={solidMode === 'hex'} on:click={() => solidMode = 'hex'}>HEX</button>
         <button type="button" class="seg-btn" class:active={solidMode === 'rgb'} on:click={() => solidMode = 'rgb'}>RGB</button>
       </div>
@@ -430,15 +445,18 @@
       <div class="divider"></div>
 
       <div class="section-title">{$t('gradientResult')}</div>
-      <div class="result-row">
+      <!-- The accent frame of the selected point slides between the two
+           chips; swapping makes the two colours cross (v1.8.2 #168). -->
+      <div class="result-row" class:swap-a={swapFlip === 1} class:swap-b={swapFlip === 2} style="--swap-d: {swapD}px" bind:this={resultRow} use:slidingPill={{ item: '.chip', pill: '.chip-frame', active: 'selected' }}>
+        <span class="chip-frame" aria-hidden="true"></span>
         <button type="button" class="chip" class:selected={sel === 0} on:click={() => sel = 0} title={$t('gradientStopStart')}>
-          <span class="chip-dot" style="background: {cols[0].hex}"></span>{cols[0].hex}
+          <span class="chip-dot" style="background: {cols[0].hex}"></span><span class="chip-hex">{cols[0].hex}</span>
         </button>
         <button type="button" class="swap-btn" on:click={swapColors} title={$t('gradientSwap')} aria-label={$t('gradientSwap')}>
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4 3 8l4 4"/><path d="M3 8h14"/><path d="m17 20 4-4-4-4"/><path d="M21 16H7"/></svg>
         </button>
         <button type="button" class="chip" class:selected={sel === 1} on:click={() => sel = 1} title={$t('gradientStopEnd')}>
-          <span class="chip-dot" style="background: {cols[1].hex}"></span>{cols[1].hex}
+          <span class="chip-dot" style="background: {cols[1].hex}"></span><span class="chip-hex">{cols[1].hex}</span>
         </button>
       </div>
 
@@ -526,6 +544,8 @@
   z-index: 500;
   display: flex;
   flex-direction: column;
+}
+.cp-panel.slide-in {
   animation: slideIn 0.2s ease;
 }
 
@@ -595,10 +615,47 @@
 }
 .seg-btn:hover { color: var(--text-primary); }
 .seg-btn.active {
-  background: var(--bg-hover);
-  border-color: var(--border);
+  background: transparent;
+  border-color: transparent;
   color: var(--text-primary);
 }
+/* The look of the active button is the sliding .seg-pill (utils/motion.js
+   slidingPill, v1.8.2 #168; moving / no-trans / flip-* set by the action). */
+.seg { position: relative; }
+.seg-btn { position: relative; z-index: 1; }
+.seg-pill {
+  position: absolute;
+  z-index: 0;
+  box-sizing: border-box;
+  background: var(--bg-hover);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  pointer-events: none;
+}
+.seg-pill, .chip-frame {
+  transition: left 0.42s cubic-bezier(0.34, 1.2, 0.64, 1), width 0.42s cubic-bezier(0.34, 1.2, 0.64, 1);
+}
+.seg-pill:global(.no-trans), .chip-frame:global(.no-trans) { transition: none; }
+.seg-pill:global(.flip-a), .chip-frame:global(.flip-a) { animation: pill-a 0.42s ease-out; }
+.seg-pill:global(.flip-b), .chip-frame:global(.flip-b) { animation: pill-b 0.42s ease-out; }
+@keyframes pill-a {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.08, 0.9); }
+  70% { transform: scale(0.97, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes pill-b {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.08, 0.9); }
+  70% { transform: scale(0.97, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+:global(html[data-no-anim]) .seg-pill:global(.flip-a),
+:global(html[data-no-anim]) .seg-pill:global(.flip-b),
+:global(html[data-no-anim]) .chip-frame:global(.flip-a),
+:global(html[data-no-anim]) .chip-frame:global(.flip-b),
+:global(html[data-no-anim]) .seg-pill,
+:global(html[data-no-anim]) .chip-frame { transition: none; animation: none; }
 .seg.small { padding: 0; border: none; background: none; gap: 8px; }
 .seg.small .seg-btn {
   border-color: var(--border);
@@ -606,10 +663,12 @@
   padding: 8px;
 }
 /* colored with the color being edited, not the saved accent */
-.seg.small .seg-btn.active {
+.seg.small .seg-btn.active { background: transparent; border-color: transparent; }
+.seg.small .seg-pill {
   background: var(--cur-subtle);
   border-color: var(--cur);
 }
+.seg.small:global(.moving) .seg-btn { border-color: transparent; }
 .tab-dot {
   width: 9px;
   height: 9px;
@@ -817,6 +876,7 @@
 }
 
 .result-row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -838,7 +898,30 @@
   cursor: pointer;
 }
 .chip:hover { background: var(--bg-hover); }
-.chip.selected { border-color: var(--accent); }
+/* The selected chip's accent border is the sliding .chip-frame, drawn over
+   the chips (frame only). */
+.chip-frame {
+  position: absolute;
+  z-index: 2;
+  box-sizing: border-box;
+  border: 1px solid var(--accent);
+  border-radius: 8px;
+  pointer-events: none;
+}
+.chip { position: relative; }
+/* Swap: both chips' contents cross over with a small overshoot. */
+.result-row.swap-a .chip:first-of-type > *, .result-row.swap-b .chip:first-of-type > * { animation: chip-from-right 0.5s cubic-bezier(0.34, 1.3, 0.64, 1); }
+.result-row.swap-a .chip:last-of-type > *, .result-row.swap-b .chip:last-of-type > * { animation: chip-from-left 0.5s cubic-bezier(0.34, 1.3, 0.64, 1); }
+.result-row.swap-b .chip:first-of-type > * { animation-name: chip-from-right-b; }
+.result-row.swap-b .chip:last-of-type > * { animation-name: chip-from-left-b; }
+.result-row.swap-a .swap-btn svg { animation: swap-spin-a 0.5s ease; }
+.result-row.swap-b .swap-btn svg { animation: swap-spin-b 0.5s ease; }
+@keyframes chip-from-right { from { transform: translateX(var(--swap-d)); } to { transform: translateX(0); } }
+@keyframes chip-from-left { from { transform: translateX(calc(-1 * var(--swap-d))); } to { transform: translateX(0); } }
+@keyframes chip-from-right-b { from { transform: translateX(var(--swap-d)); } to { transform: translateX(0); } }
+@keyframes chip-from-left-b { from { transform: translateX(calc(-1 * var(--swap-d))); } to { transform: translateX(0); } }
+@keyframes swap-spin-a { from { transform: rotate(0); } to { transform: rotate(180deg); } }
+@keyframes swap-spin-b { from { transform: rotate(0); } to { transform: rotate(180deg); } }
 .chip-dot {
   width: 14px;
   height: 14px;

@@ -25,6 +25,7 @@ type Settings struct {
 	AccentGradientAngle            int    `json:"accentGradientAngle"` // degrees, 0-360
 	MaxConnections                 int    `json:"maxConnections"`
 	ConnectCardShadow              bool   `json:"connectCardShadow"`
+	Animations                     bool   `json:"animations"` // v1.8.2 #168: interface animations (queue panel...)
 	WindowWidth                    int    `json:"windowWidth"`
 	WindowHeight                   int    `json:"windowHeight"`
 	StartMaximized                 bool   `json:"startMaximized"`
@@ -105,6 +106,7 @@ func Default() *Settings {
 		AccentGradientAngle:            135,
 		MaxConnections:                 3,
 		ConnectCardShadow:              false,
+		Animations:                     true,
 		WindowWidth:                    1400,
 		WindowHeight:                   900,
 		StartMaximized:                 false,

@@ -369,6 +369,7 @@ export namespace settings {
 	    accentGradientAngle: number;
 	    maxConnections: number;
 	    connectCardShadow: boolean;
+	    animations: boolean;
 	    windowWidth: number;
 	    windowHeight: number;
 	    startMaximized: boolean;
@@ -421,6 +422,7 @@ export namespace settings {
 	        this.accentGradientAngle = source["accentGradientAngle"];
 	        this.maxConnections = source["maxConnections"];
 	        this.connectCardShadow = source["connectCardShadow"];
+	        this.animations = source["animations"];
 	        this.windowWidth = source["windowWidth"];
 	        this.windowHeight = source["windowHeight"];
 	        this.startMaximized = source["startMaximized"];

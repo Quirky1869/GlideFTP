@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // v1.8.0 - "Envoyer les différences": the entries of a panel marked by the
   // comparison (yellow / green / red), each one can be unchecked before they
   // go through FileBrowser's transferEntries (usual conflict check). Check
@@ -48,7 +50,7 @@
 </script>
 
 <div class="sd-overlay" on:click|self={onClose}>
-  <div
+  <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }}
     class="sd-box"
     role="dialog"
     aria-modal="true"

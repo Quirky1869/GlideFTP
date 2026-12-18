@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // Keyboard shortcuts window (F1 or the keyboard button next to the logo).
   // The list lives in utils/shortcuts.js.
   import { t } from '../i18n/index.js';
@@ -11,7 +13,7 @@
 </script>
 
 <div class="sc-overlay" on:click|self={onClose}>
-  <div class="sc-box" use:trapFocus role="dialog" aria-label={$t('shortcutsTitle')}>
+  <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="sc-box" use:trapFocus role="dialog" aria-label={$t('shortcutsTitle')}>
     <div class="sc-header">
       <h2>{$t('shortcutsTitle')}</h2>
       <button class="sc-x" on:click={onClose} title={$t('shortcutsClose')} aria-label={$t('shortcutsClose')}>

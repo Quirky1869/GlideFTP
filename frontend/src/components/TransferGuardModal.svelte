@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // v1.8.0 points 2 + 8 - "N transfers in progress" before closing
   // connections or quitting (state in stores/transferGuard.js).
   import { t } from '../i18n/index.js';
@@ -18,7 +20,7 @@
 
 {#if g}
   <div class="tg-overlay" on:click|self={() => answerTransferGuard('cancel')}>
-    <div class="tg-box" use:trapFocus role="dialog" aria-modal="true">
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="tg-box" use:trapFocus role="dialog" aria-modal="true">
       <div class="tg-title">{title}</div>
       <div class="tg-msg">{$t('guardQuestion')}</div>
 

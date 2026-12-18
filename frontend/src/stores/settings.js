@@ -1,4 +1,4 @@
-import { writable } from 'svelte/store';
+import { writable, derived } from 'svelte/store';
 import { GetSettings, SaveSettings } from '../../wailsjs/go/main/App.js';
 import { locale } from '../i18n/index.js';
 
@@ -26,6 +26,7 @@ export async function loadSettings() {
     locale.set(s.language || 'en');
     applyTheme(s.theme || 'dark');
     applyAccentFromSettings(s);
+    applyAnimations(s);
     return s;
   } catch (e) {
     console.error('Failed to load settings', e);
@@ -40,6 +41,17 @@ export async function saveSettings(s) {
   locale.set(s.language);
   applyTheme(s.theme);
   applyAccentFromSettings(s);
+  applyAnimations(s);
+}
+
+// Interface animations (v1.8.2 #168): CSS-only animations (on/off switches...)
+// are turned off by `html[data-no-anim]`; Svelte transitions read the
+// setting themselves (utils/motion.js).
+// true unless the user turned the interface animations off (Svelte transitions).
+export const animationsOn = derived(settings, ($s) => $s?.animations !== false);
+
+export function applyAnimations(s) {
+  document.documentElement.toggleAttribute('data-no-anim', s?.animations === false);
 }
 
 export function applyTheme(t) {

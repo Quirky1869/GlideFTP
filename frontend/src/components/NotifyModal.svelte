@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   import { t } from '../i18n/index.js';
   import { notification, closeNotify } from '../stores/notify.js';
   import { trapFocus } from '../utils/focusTrap.js';
@@ -12,7 +14,7 @@
 
 {#if $notification}
   <div class="notify-overlay" on:click|self={closeNotify}>
-    <div class="notify-box" class:is-error={$notification.type === 'error'} use:trapFocus>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="notify-box" class:is-error={$notification.type === 'error'} use:trapFocus>
       <div class="notify-message">{$notification.message}</div>
       <div class="notify-actions">
         {#if $notification.action}

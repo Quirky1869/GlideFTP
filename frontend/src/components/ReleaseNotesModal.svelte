@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // v1.8.0 - release notes of a version, in the app's language. Opened from
   // Settings > Updates, the Settings footer version badge and the update
   // banner (stores/releaseNotes.js). Mounted once in App.svelte.
@@ -30,7 +32,7 @@
 
 {#if $releaseNotes}
   <div class="notes-overlay" on:click|self={closeReleaseNotes}>
-    <div class="notes-box" use:trapFocus role="dialog" aria-label={$t('releaseNotes')}>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="notes-box" use:trapFocus role="dialog" aria-label={$t('releaseNotes')}>
       <div class="notes-header">
         <h2>{$t('releaseNotesTitle').replace('{version}', $releaseNotes.version)}</h2>
         {#if !$releaseNotes.loading && !errorText}

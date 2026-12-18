@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../../utils/motion.js';
+  import { animationsOn } from '../../stores/settings.js';
   // Frame of the file panel's small dialogs (delete, name conflict, "where
   // should the new folder go?"): dark backdrop + centred box, focus kept
   // inside. Also holds the look shared by their content (message, name
@@ -10,7 +12,7 @@
 </script>
 
 <div class="confirm-overlay" on:click|self={onBackdrop}>
-  <div
+  <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }}
     class="confirm-box"
     on:click|stopPropagation
     on:keydown={(e) => { if (onKeydown) { e.stopPropagation(); onKeydown(e); } }}

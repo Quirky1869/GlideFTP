@@ -151,6 +151,10 @@ func (m *Manager) doConnect(cfg Config, name string) (string, error) {
 	default:
 		client = NewFTPClient(cfg)
 	}
+	// The id is chosen before connecting so the login lines of the command
+	// log already carry it.
+	id := uuid.New().String()
+	AttachLog(client, id, cfg.Host)
 
 	if err := client.Connect(); err != nil {
 		return "", err
@@ -161,7 +165,6 @@ func (m *Manager) doConnect(cfg Config, name string) (string, error) {
 		cwd = "/"
 	}
 
-	id := uuid.New().String()
 	entry := &connEntry{
 		id:     id,
 		name:   name,

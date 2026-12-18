@@ -4,7 +4,7 @@
   import { t, locale } from '../i18n/index.js';
   import SettingRow from './SettingRow.svelte';
   import HintButton from './HintButton.svelte';
-  import { settings, saveSettings, gradientAngle } from '../stores/settings.js';
+  import { settings, saveSettings, gradientAngle, animationsOn } from '../stores/settings.js';
   import { BrowseLocalDir, ExportSettings, ImportSettings, GetSearchIndexInfo, ClearSearchIndex, ChooseCustomSound, InstallCustomSound, RemoveCustomSound, GetAppVersion, GetLocalPlaces } from '../../wailsjs/go/main/App.js';
   import SearchIndexModal from './SearchIndexModal.svelte';
   import { formatBytes } from '../stores/transfers.js';
@@ -14,6 +14,7 @@
   import PlacesList from './PlacesList.svelte';
   import { security, refreshSecurity, lockApp, resetActivity } from '../stores/security.js';
   import { trapFocus } from '../utils/focusTrap.js';
+  import { jellySlide, jellyZoom, slidingPill } from '../utils/motion.js';
   import { NOTIFICATION_SOUNDS, CUSTOM_SOUND_ID, MAX_SOUND_SECONDS, playNotificationSound, probeSound, setCustomSoundUrl, getCustomSoundUrl, customSegment } from '../utils/sound.js';
   import { notify } from '../stores/notify.js';
   import { checkForUpdateNow, previewUpdateBanner } from '../stores/update.js';
@@ -24,6 +25,11 @@
   export let onSaved = (_settings) => {};
 
   let form = {};
+  // Interface animations (v1.8.2 #168): the opening follows the setting as it
+  // was when the panel opened (the class can't change while it is open, it
+  // would replay the slide-in); the closing follows the switch as it is now.
+  const animAtOpen = $settings?.animations !== false;
+  $: anim = (formReady ? form.animations : animAtOpen) !== false;
   let saved = false;
   let formReady = false;
   let showColorPicker = false;
@@ -350,6 +356,7 @@
     maxTransferSpeedKBps: 0,
     maxConnections: 3,
     connectCardShadow: false,
+    animations: true,
     windowWidth: 1400,
     windowHeight: 900,
     startMaximized: false,
@@ -389,7 +396,10 @@
   ];
   let interfaceTab = localStorage.getItem('glideftp_settings_interface_tab') || 'display';
   if (!INTERFACE_TABS.some(tb => tb.id === interfaceTab)) interfaceTab = 'display';
+  $: tabIndex = Math.max(0, INTERFACE_TABS.findIndex(tb => tb.id === interfaceTab));
+  let tabMoves = 0; // number of tab changes since the panel opened (pill animation)
   function setInterfaceTab(id) {
+    if (id !== interfaceTab) tabMoves++;
     interfaceTab = id;
     closeHint();
     try { localStorage.setItem('glideftp_settings_interface_tab', id); } catch {}
@@ -482,6 +492,13 @@
     showSearchIndexHelp = false;
     form = { ...form, searchIndexEnabled: true, searchIndexAsked: true };
     await save();
+  }
+
+  // "Clear cache" asks first (v1.8.2 #169), in a small popup.
+  let confirmClearIndex = false;
+  function answerClearIndex(yes) {
+    confirmClearIndex = false;
+    if (yes) clearSearchIndex();
   }
 
   async function clearSearchIndex() {
@@ -613,7 +630,10 @@
 
 <div class="panel-backdrop" on:click|self={onClose}></div>
 
-<div class="settings-panel" use:trapFocus on:focusout={() => setTimeout(() => scheduleSave(form, 0))}>
+<!-- Interface animations on (v1.8.2 #168): slides in from the right with the
+     jelly bounce, like the transfer queue; off = the old quick slide-in. -->
+<div class="settings-panel" class:slide-in={!animAtOpen} use:trapFocus on:focusout={() => setTimeout(() => scheduleSave(form, 0))}
+  transition:jellySlide|global={{ enabled: anim }}>
   <div class="panel-header">
     <span class="panel-title">{$t('settingsTitle')}</span>
     <button class="close-btn" on:click={onClose}>✕</button>
@@ -626,7 +646,8 @@
       <h3>{$t('appearance')}</h3>
       <div class="card">
         <SettingRow setting="theme" hint={false} value={form.theme}>
-          <div class="toggle-group">
+          <div class="toggle-group" use:slidingPill>
+            <span class="toggle-pill" aria-hidden="true"></span>
             <button class="toggle-btn" class:active={form.theme === 'dark'} on:click={() => form = { ...form, theme: 'dark' }}>
               <svg class="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
               {$t('themeDark')}
@@ -638,7 +659,8 @@
           </div>
         </SettingRow>
         <SettingRow setting="language" hint={false} value={form.language}>
-          <div class="toggle-group">
+          <div class="toggle-group" use:slidingPill>
+            <span class="toggle-pill" aria-hidden="true"></span>
             <button class="toggle-btn" class:active={form.language === 'en'} on:click={() => form = { ...form, language: 'en' }}>
               🇬🇧 English
             </button>
@@ -848,7 +870,10 @@
     <!-- Interface: three tabs (v1.8.1 #163) -->
     <section>
       <h3>{$t('interface')}</h3>
-      <div class="sub-tabs" role="tablist">
+      <div class="sub-tabs" role="tablist" style="--tab-i: {tabIndex}">
+        <!-- Accent pill sliding to the chosen tab (v1.8.2 #168); the a/b class
+             flips on each change so the jelly stretch replays every time. -->
+        <span class="sub-tab-pill" class:flip-a={tabMoves % 2 === 1} class:flip-b={tabMoves > 0 && tabMoves % 2 === 0} aria-hidden="true"></span>
         {#each INTERFACE_TABS as tab}
           <button
             type="button"
@@ -863,6 +888,7 @@
       <div class="card">
         {#if interfaceTab === 'display'}
           <SettingRow setting="connectCardShadow" value={form.connectCardShadow} toggle />
+          <SettingRow setting="animations" value={form.animations} toggle />
           <SettingRow setting="dateFormat" value={form.dateFormat}>
             <select class="date-select" value={dateAdvanced ? DATE_ADVANCED : form.dateFormat} on:change={onDatePresetChange} on:focus={() => now = new Date()}>
               {#each DATE_FORMAT_PRESETS as preset}
@@ -987,7 +1013,7 @@
         </SettingRow>
         <SettingRow label="searchIndexCache">
           <svelte:fragment slot="label"><span class="cache-size">({formatBytes(searchIndexSize)})</span></svelte:fragment>
-          <button class="browse-btn" disabled={searchIndexSize === 0} on:click={clearSearchIndex}>{$t('searchIndexClear')}</button>
+          <button class="browse-btn" disabled={searchIndexSize === 0} on:click={() => confirmClearIndex = true}>{$t('searchIndexClear')}</button>
         </SettingRow>
       </div>
     </section>
@@ -1074,10 +1100,25 @@
   </div>
 </div>
 
+<!-- "Clear cache" confirmation (v1.8.2 #169), same look as the one below;
+     Escape stays here, it must not close Settings -->
+{#if confirmClearIndex}
+  <div class="flash-overlay" on:click|self={() => answerClearIndex(false)} on:keydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); answerClearIndex(false); } }}>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="flash-box small" use:trapFocus role="dialog" aria-modal="true">
+      <div class="flash-title">{$t('searchIndexClearConfirm')}</div>
+      <div class="flash-msg">{$t('searchIndexClearConfirmMsg')}</div>
+      <div class="flash-actions row">
+        <button class="flash-no" use:focusOnOpen on:click={() => answerClearIndex(false)}>{$t('cancel')}</button>
+        <button class="flash-yes danger" on:click={() => answerClearIndex(true)}>{$t('searchIndexClearConfirmYes')}</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 <!-- Light theme warning ("flashbang mode") - Escape stays here, it must not close Settings -->
 {#if confirmFlashbang}
   <div class="flash-overlay" on:click|self={() => answerFlashbang(false)} on:keydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); answerFlashbang(false); } }}>
-    <div class="flash-box" use:trapFocus role="dialog" aria-modal="true">
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="flash-box" use:trapFocus role="dialog" aria-modal="true">
       <div class="flash-icon">😎</div>
       <div class="flash-title">{$t('flashbangTitle')}</div>
       <div class="flash-msg">{$t('flashbangMsg')}</div>
@@ -1152,6 +1193,7 @@
     angle={gradientAngle(form.accentGradientAngle)}
     onClose={() => showColorPicker = false}
     onApply={onColorApply}
+    {anim}
   />
 {/if}
 
@@ -1175,6 +1217,8 @@
   z-index: 400;
   display: flex;
   flex-direction: column;
+}
+.settings-panel.slide-in {
   animation: slideIn 0.22s ease;
 }
 
@@ -1245,6 +1289,8 @@ h3 {
 
 /* Interface tabs (v1.8.1 #163) */
 .sub-tabs {
+  position: relative;
+  overflow: hidden; /* the pill's bounce never leaves the frame (focus outlines fit in the 5px padding) */
   display: grid;
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
@@ -1267,10 +1313,43 @@ h3 {
 }
 .sub-tab:hover:not(.active) { background: var(--bg-hover); color: var(--text-primary); }
 .sub-tab.active {
-  background: var(--accent-bg) border-box;
+  background: transparent;
   border-color: transparent;
   color: #fff;
 }
+.sub-tab { position: relative; z-index: 1; }
+/* The accent background of the active tab is one pill that slides from tab
+   to tab (v1.8.2 #168): 3 equal columns, 5px padding, 4px gaps. It goes a
+   little too far (cubic-bezier overshoot) and stretches on the way, like
+   the other jelly animations. Off: jumps at once, like before. */
+.sub-tab-pill {
+  position: absolute;
+  top: 5px;
+  bottom: 5px;
+  width: calc((100% - 18px) / 3);
+  left: calc(5px + var(--tab-i) * ((100% - 18px) / 3 + 4px));
+  background: var(--accent-bg);
+  border-radius: 7px;
+  transition: left 0.42s cubic-bezier(0.34, 1.2, 0.64, 1);
+  pointer-events: none;
+}
+.sub-tab-pill.flip-a { animation: tab-pill-a 0.42s ease-out; }
+.sub-tab-pill.flip-b { animation: tab-pill-b 0.42s ease-out; }
+@keyframes tab-pill-a {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.08, 0.9); }
+  70% { transform: scale(0.97, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes tab-pill-b {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.08, 0.9); }
+  70% { transform: scale(0.97, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+:global(html[data-no-anim]) .sub-tab-pill.flip-a,
+:global(html[data-no-anim]) .sub-tab-pill.flip-b,
+:global(html[data-no-anim]) .sub-tab-pill { transition: none; animation: none; }
 .sub-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Window size: width × height px */
@@ -1285,7 +1364,7 @@ h3 {
 .size-inputs input.size-input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 .size-x, .size-unit { color: var(--text-muted, var(--text-secondary)); font-size: 12px; }
 
-.toggle-group { display: flex; gap: 4px; }
+.toggle-group { display: flex; gap: 4px; position: relative; }
 
 .toggle-btn {
   display: flex;
@@ -1300,11 +1379,30 @@ h3 {
   cursor: pointer;
   transition: all 0.12s;
 }
+.toggle-btn { position: relative; z-index: 1; }
+/* The accent background of the active button is the sliding .toggle-pill
+   (utils/motion.js slidingPill, v1.8.2 #168; its moving / no-trans / flip-*
+   classes are set by the action, hence :global). */
 .toggle-btn.active {
-  background: var(--accent-bg) border-box;
+  background: transparent;
   border-color: transparent;
   color: white;
 }
+.toggle-group:global(.moving) .toggle-btn { background: transparent; border-color: transparent; }
+.toggle-pill {
+  position: absolute;
+  z-index: 0;
+  background: var(--accent-bg);
+  border-radius: 5px;
+  pointer-events: none;
+  transition: left 0.42s cubic-bezier(0.34, 1.2, 0.64, 1), width 0.42s cubic-bezier(0.34, 1.2, 0.64, 1);
+}
+.toggle-pill:global(.no-trans) { transition: none; }
+.toggle-pill:global(.flip-a) { animation: tab-pill-a 0.42s ease-out; }
+.toggle-pill:global(.flip-b) { animation: tab-pill-b 0.42s ease-out; }
+:global(html[data-no-anim]) .toggle-pill:global(.flip-a),
+:global(html[data-no-anim]) .toggle-pill:global(.flip-b),
+:global(html[data-no-anim]) .toggle-pill { transition: none; animation: none; }
 .theme-icon {
   width: 14px;
   height: 14px;
@@ -1750,6 +1848,11 @@ button.volume-value:hover { border-color: var(--border); background: var(--bg-in
   color: var(--text-secondary);
 }
 .flash-yes:hover { background: var(--bg-button-hover); color: var(--text-primary); }
+/* Small variant ("Clear cache" confirmation): narrower, buttons side by side */
+.flash-box.small { width: 340px; padding: 18px 22px; }
+.flash-actions.row { flex-direction: row; }
+.flash-yes.danger { color: var(--danger); border-color: var(--danger); }
+.flash-yes.danger:hover { background: var(--danger); color: white; }
 
 .btn-primary {
   background: var(--accent-bg);

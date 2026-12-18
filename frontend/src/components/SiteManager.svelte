@@ -5,11 +5,15 @@
   import { connectBySite, connectBySiteWithPassword, addConnection, connections, connectionStatus, refreshRemote } from '../stores/connection.js';
   import { settings, ftpDefaultPort, defaultPortFor } from '../stores/settings.js';
   import { trapFocus } from '../utils/focusTrap.js';
+  import { jellyZoom, jellyRise, slidingPill } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   import { notify } from '../stores/notify.js';
 
   export let onClose = () => {};
   export let initialSiteId = null; // site selected on open (e.g. just saved from the connection screen)
 
+  // Interface animations setting (v1.8.2 #168): opens from a dot at the centre, jelly bounce.
+  $: anim = $settings?.animations !== false;
   let sites = [];
   let selectedSite = null;
   let editMode = false;
@@ -580,7 +584,7 @@
 </script>
 
 <div class="modal-backdrop" on:click|self={() => { if ($settings?.closeSiteManagerOnClickOutside !== false) onClose(); }}>
-  <div class="modal" use:trapFocus>
+  <div class="modal" use:trapFocus in:jellyZoom|global={{ enabled: anim, duration: 900 }} out:jellyZoom|global={{ enabled: anim }}>
     <div class="modal-header">
       <span class="modal-title">{$t('savedSites')}</span>
       <div class="header-actions">
@@ -637,6 +641,12 @@
           </div>
         {/if}
 
+        <!-- The highlight of the selected site slides from one site to the next
+             (slidingPill, v1.8.2 #168). Own wrapper with overflow hidden: its
+             bounce past the first / last site must not overflow the scrolling
+             list (a scrollbar flashed and the window changed size). -->
+        <div class="site-items" use:slidingPill={{ item: '.site-item', pill: '.site-pill' }}>
+        <span class="site-pill" aria-hidden="true"></span>
         {#each sites as site (site.id)}
           <div
             class="site-item"
@@ -682,6 +692,7 @@
             {/if}
           </div>
         {/each}
+        </div>
 
         {#if sites.length === 0}
           <div class="no-sites">{$t('noTransfers')}</div>
@@ -690,8 +701,11 @@
 
       <!-- Site form / detail -->
       <div class="site-detail">
+        <!-- Switching between form / site / empty view (new site, edit, close):
+             the new view pops from the centre like the window (v1.8.2 #168);
+             |local = not when the whole window opens, no outro (no overlap). -->
         {#if editMode}
-          <div class="form">
+          <div class="form" in:jellyZoom|local={{ enabled: $animationsOn, duration: 560 }}>
             <div class="form-row">
               <label>{$t('siteName')}</label>
               <input type="text" bind:value={form.name} placeholder="Mon serveur FTP" on:contextmenu={(e) => handleCtxMenu(e, 'name')} />
@@ -702,7 +716,8 @@
                 {$t('protocol')}
                 <span class="info-icon" title="{$t('ftpTooltip')}&#10;&#10;{$t('sftpTooltip')}">ⓘ</span>
               </label>
-              <div class="proto-select">
+              <div class="proto-select" use:slidingPill={{ item: '.proto-btn', pill: '.proto-pill' }}>
+                <span class="proto-pill" aria-hidden="true"></span>
                 <button class="proto-btn" class:active={form.protocol === 'ftp'} on:click={() => setProtocol('ftp')}>FTP</button>
                 <button class="proto-btn" class:active={form.protocol === 'sftp'} on:click={() => setProtocol('sftp')}>SFTP</button>
               </div>
@@ -719,8 +734,9 @@
               </div>
             </div>
 
+            <!-- Rows that depend on FTP / SFTP grow and shrink (v1.8.2 #168) -->
             {#if form.protocol === 'ftp'}
-              <div class="form-row">
+              <div class="form-row" transition:jellyRise|local={{ enabled: $animationsOn, duration: 420, ratio: 0.15, max: 6 }}>
                 <label>{$t('encryption')}</label>
                 <select bind:value={form.encryption}>
                   {#each encryptionTypes($t) as et}
@@ -766,7 +782,7 @@
             {/if}
 
             {#if form.protocol === 'sftp' && form.authType === 'key'}
-              <div class="form-row">
+              <div class="form-row" transition:jellyRise|local={{ enabled: $animationsOn, duration: 420, ratio: 0.15, max: 6 }}>
                 <label>{$t('sshKey')}</label>
                 <div class="input-with-btn">
                   <input type="text" bind:value={form.sshKeyPath} placeholder="/home/user/.ssh/id_rsa" on:contextmenu={(e) => handleCtxMenu(e, 'sshKeyPath')} />
@@ -820,7 +836,7 @@
           </div>
 
         {:else if selectedSite}
-          <div class="site-view">
+          <div class="site-view" in:jellyZoom|local={{ enabled: $animationsOn, duration: 560 }}>
             <div class="site-view-header">
               <span class="view-name">{selectedSite.name}</span>
               <span class="view-sub">{selectedSite.protocol.toUpperCase()} - {selectedSite.host}:{selectedSite.port}</span>
@@ -868,7 +884,7 @@
           </div>
 
         {:else}
-          <div class="no-selection">
+          <div class="no-selection" in:jellyZoom|local={{ enabled: $animationsOn, duration: 560 }}>
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10H3M16 2v4M8 2v4M3 6h18v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6z"/></svg>
             {#if exportSelectMode}
               <p>{$t('exportSelectTitle')}</p>
@@ -891,7 +907,7 @@
 <!-- Export dialog -->
 {#if showExportDialog}
   <div class="pwd-overlay">
-    <div class="pwd-box" style="width: 420px" use:trapFocus>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" style="width: 420px" use:trapFocus>
       {#if exportStep === 'choice'}
         <div class="pwd-title">{$t('exportChoiceTitle')}</div>
         <div class="pwd-site">{$t('exportChoiceMsg')}</div>
@@ -970,7 +986,7 @@
 <!-- Import passphrase dialog -->
 {#if showImportPassphrase}
   <div class="pwd-overlay">
-    <div class="pwd-box" use:trapFocus>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" use:trapFocus>
       <div class="pwd-title">{$t('importPassphraseTitle')}</div>
       <div class="pwd-site">{$t('importPassphraseMsg')}</div>
       <label class="pwd-label">{$t('importPassphraseLabel')}</label>
@@ -1032,7 +1048,7 @@
 <!-- Keep-or-replace overlay -->
 {#if showKeepOrReplace}
   <div class="pwd-overlay">
-    <div class="pwd-box" style="width: 380px" use:trapFocus>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" style="width: 380px" use:trapFocus>
       <div class="pwd-title">{$t('keepOrReplaceTitle')}</div>
       <div class="pwd-site">{$t('keepOrReplaceMsg')}</div>
       <div class="pwd-actions" style="flex-direction: column; gap: 8px; margin-top: 4px;">
@@ -1072,7 +1088,7 @@
 <!-- Password prompt overlay -->
 {#if showPasswordPrompt}
   <div class="pwd-overlay">
-    <div class="pwd-box" use:trapFocus>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" use:trapFocus>
       <div class="pwd-title">{$t('passwordPromptTitle')}</div>
       <div class="pwd-site">{promptSiteName}</div>
       <label class="pwd-label">{$t('passwordPromptLabel')} {promptSiteName}</label>
@@ -1197,6 +1213,7 @@
   overflow: hidden;
 }
 
+.site-items { position: relative; overflow: hidden; }
 .site-list {
   width: 220px;
   border-right: 1px solid var(--border);
@@ -1255,7 +1272,37 @@
   transition: background 0.1s;
 }
 .site-item:hover { background: var(--bg-hover); }
-.site-item.active { background: var(--accent-subtle-bg); }
+.site-item { position: relative; z-index: 1; }
+/* The selected site's background is the sliding .site-pill (classes set by
+   the slidingPill action, hence :global). */
+.site-item.active { background: transparent; }
+.site-items:global(.moving) .site-item { background: transparent; }
+.site-pill {
+  position: absolute;
+  z-index: 0;
+  background: var(--accent-subtle-bg);
+  pointer-events: none;
+  transition: top 0.42s cubic-bezier(0.34, 1.25, 0.64, 1), height 0.42s cubic-bezier(0.34, 1.25, 0.64, 1);
+}
+.site-pill:global(.no-trans) { transition: none; }
+.site-pill:global(.flip-a) { animation: site-pill-a 0.42s ease-out; }
+.site-pill:global(.flip-b) { animation: site-pill-b 0.42s ease-out; }
+/* stretched along the way it moves (vertically), then a small squash */
+@keyframes site-pill-a {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(0.96, 1.25); }
+  70% { transform: scale(1.02, 0.94); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes site-pill-b {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(0.96, 1.25); }
+  70% { transform: scale(1.02, 0.94); }
+  100% { transform: scale(1, 1); }
+}
+:global(html[data-no-anim]) .site-pill:global(.flip-a),
+:global(html[data-no-anim]) .site-pill:global(.flip-b),
+:global(html[data-no-anim]) .site-pill { transition: none; animation: none; }
 .site-item.reorder-mode { cursor: grab; }
 .site-item.reorder-mode:active { cursor: grabbing; }
 .site-item.drag-over { background: var(--accent-subtle-bg); outline: 2px dashed var(--accent); outline-offset: -2px; }
@@ -1350,7 +1397,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 
 .field-hint { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
 
-.proto-select { display: flex; gap: 6px; }
+.proto-select { display: flex; gap: 6px; position: relative; }
 .proto-btn {
   flex: 1;
   padding: 6px;
@@ -1363,7 +1410,37 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
   cursor: pointer;
   transition: all 0.12s;
 }
-.proto-btn.active { background: var(--accent-bg) border-box; border-color: transparent; color: white; }
+.proto-btn { position: relative; z-index: 1; }
+/* The active protocol's accent background is the sliding .proto-pill
+   (utils/motion.js slidingPill, v1.8.2 #168; classes set by the action). */
+.proto-btn.active { background: transparent; border-color: transparent; color: white; }
+.proto-select:global(.moving) .proto-btn { background: transparent; border-color: transparent; }
+.proto-pill {
+  position: absolute;
+  z-index: 0;
+  background: var(--accent-bg);
+  border-radius: 4px;
+  pointer-events: none;
+  transition: left 0.42s cubic-bezier(0.34, 1.2, 0.64, 1), width 0.42s cubic-bezier(0.34, 1.2, 0.64, 1);
+}
+.proto-pill:global(.no-trans) { transition: none; }
+.proto-pill:global(.flip-a) { animation: proto-pill-a 0.42s ease-out; }
+.proto-pill:global(.flip-b) { animation: proto-pill-b 0.42s ease-out; }
+@keyframes proto-pill-a {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.08, 0.9); }
+  70% { transform: scale(0.97, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+@keyframes proto-pill-b {
+  0% { transform: scale(1, 1); }
+  35% { transform: scale(1.08, 0.9); }
+  70% { transform: scale(0.97, 1.04); }
+  100% { transform: scale(1, 1); }
+}
+:global(html[data-no-anim]) .proto-pill:global(.flip-a),
+:global(html[data-no-anim]) .proto-pill:global(.flip-b),
+:global(html[data-no-anim]) .proto-pill { transition: none; animation: none; }
 .protocol-row label { font-size: 12px; }
 
 .input-with-btn { display: flex; gap: 6px; }

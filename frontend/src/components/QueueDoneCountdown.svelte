@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // Countdown before shutting the computer down / quitting GlideFTP once the
   // transfer queue is finished (stores/queueDone.js). Nothing is sent to the
   // system before it ends: cancelling just stops it.
@@ -17,7 +19,7 @@
 
 {#if c}
   <div class="qc-overlay">
-    <div
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }}
       class="qc-box"
       role="dialog"
       aria-modal="true"

@@ -1555,3 +1555,196 @@ right-click menu of a file opens it kept open (tooltip = its shortcut,
 window.
 
 ---
+
+#167
+Title: [UX] Command log: the commands sent to the servers and their replies
+Labels: enhancement, transfer-queue
+Version fixed: v1.8.2
+Description:
+When a server refuses something (a delete on a NAS, a folder that won't
+open, a login that fails), only a short error message was shown. There was
+no way to see what GlideFTP actually sent and what the server answered,
+which is what is needed to understand a difficult server or to report a
+problem.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+New "Journal" tab in the transfer queue, right of "Successful", after a thin
+vertical separator, written in red (red underline when open).
+Backend (internal/connection/cmdlog.go): LogLine {seq, time, connId, host,
+kind cmd|reply|error|info, text, key/arg for info lines translated by the
+frontend}; lines are batched (200 ms) and sent with the "cmdlog:lines"
+event (SetLogSink in app.go startup); nothing is written to disk. Each
+client gets a sessionLog (AttachLog, the connection id is now chosen before
+connecting so the login lines carry it; "Test connection" logs too, without
+id).
+FTP: jlaffaye/ftp's DialWithDebugOutput feeds ftpWire, which splits the
+control traffic into lines and tells commands from replies with the FTP
+grammar (3-digit replies, multi-line "NNN-" ... "NNN ", listing data
+between a 1xx reply and the final one counted as "Folder contents received
+(N items)"). Works over explicit TLS (the debug writer is put after the TLS
+layer). PASS / ACCT are always written "********". Search / folder-size
+workers log quietly: a folder's lines are only shown if it fails. A
+transfer's dedicated connection keeps only RETR / STOR / APPE (+ REST) and
+its replies when it succeeds, every line when it fails, plus "Transfer
+stopped" when cancelled or paused. Network errors without a reply
+(timeout, reset, TLS) are shown as errors, then "Connection lost,
+reconnecting...".
+SFTP has no text commands: each request is shown with its SFTP packet name
+(READDIR, MKDIR, REMOVE, RMDIR, RENAME, STAT, READ / WRITE for transfers)
+and OK or the error, plus the connection steps (address, user and
+authentication method, server key type + SHA256 fingerprint, SSH server
+version, SFTP session, disconnection).
+Frontend: stores/cmdlog.js (last 5000 lines, in memory), TransferQueue.svelte
+log view: time, host, arrow (→ sent, ← reply, ✕ error, • info), monospace
+text; 4xx/5xx replies and errors in red; follows new lines while scrolled
+to the bottom, stops when scrolled up to read. Header: "All connections /
+Active tab" filter (only with 2+ connections, remembered), "Copy" (the
+lines shown, as text, to attach to a report), "Clear".
+Tests: internal/connection/cmdlog_test.go (line splitting, password
+masking, quiet logs); checked against a real FTP server.
+
+---
+
+#168
+Title: [UX] Interface animations (transfer queue, windows, Settings, switches, tabs)
+Labels: enhancement, ui
+Version fixed: v1.8.2
+Description:
+The transfer queue and the Sites window appeared and disappeared at once. A
+smoother opening and closing was wanted, with a setting to turn the
+animations off and get the current behaviour back.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+New setting `animations` (default on), Settings > Interface > Display tab,
+with "?". utils/motion.js: jellyEase (rises to 1 + a over 60 % of the time,
+cubic ease-out, then a damped wave back to 1) and the Svelte transition
+jellyRise (height from 0 to the panel's height, overflow hidden, 620 ms;
+bounce = 4 % of the height, 10 px at most). TransferQueue's .queue-panel
+uses `transition:jellyRise|global`: it rises from the bottom with a small
+jelly bounce when opened and plays the same motion backwards when closed
+(small wobble, then down). Sites window (SiteManager.svelte): transition
+jellyZoom on .modal (scale from a dot at its centre to full size with the
+same jelly bounce, up to 5 % bigger, then a wobble where width and height
+swing in opposite ways, 900 ms to open, 560 ms to close; no fade, the window stays opaque); closing
+plays it backwards (wobble, then shrinks back to a dot). Settings panel
+(SettingsPanel.svelte): transition jellySlide, the transfer queue's motion
+sideways: it comes in from the right edge with the jelly bounce (a little
+too far left, 10 px at most, then settles; a solid shadow in the panel
+colour fills the gap on its right meanwhile), 620 ms, and goes back out to
+the right the same way when closed. The colour picker (ColorPicker.svelte,
+opened by "Colour" in Settings) does the same (prop `anim` from the
+Settings form); with the setting off, both keep it keeps its old 0.22 s
+quick slide-in from the right (class slide-in, chosen when the panel opens
+so switching the setting while it is open doesn't replay it) and close at
+once. On/off switches of Settings (SettingRow.svelte): the knob stretches
+while it travels, goes a little too far, squashes against the end and
+settles (keyframes sw-knob-on / sw-knob-off, 0.36 s), only when the value
+changes after the row is shown (`moved`), never when Settings opens.
+CSS animations are turned off by `html[data-no-anim]`, set from the
+setting by applyAnimations() in stores/settings.js (load and save); the
+switches then keep their old 0.2 s slide. Interface tabs of Settings
+(Display / Files / Window): the accent background is one pill
+(.sub-tab-pill) placed by index (--tab-i, 3 equal columns) that slides to
+the clicked tab (left, 0.42 s, cubic-bezier overshoot of about 8 px, frame
+clipped with overflow hidden) and stretches on the way (keyframes flipped
+a/b on each change so they replay); off = jumps at once. The Theme
+(Dark / Light) and Language (English / Français) buttons do the same:
+Svelte action slidingPill (utils/motion.js) measures the active
+.toggle-btn (widths differ) and moves the group's .toggle-pill there with
+the same overshoot and stretch; the other buttons drop their background
+while it travels (.moving, 450 ms) so it is never hidden; a
+MutationObserver follows the active class (ignoring the pill's own
+classes), a ResizeObserver re-places it without animation (language
+change). Sites window: switching the right side between the form (New
+site / Edit), a site's view and the empty view pops the new view from the
+centre with jellyZoom (560 ms, `in:` only and |local: not when the whole
+window opens, no outro so the two never overlap); the FTP / SFTP buttons
+get the sliding pill (.proto-pill); the rows that depend on the protocol
+(FTP encryption, SFTP key file) grow and shrink with jellyRise (420 ms);
+the highlight of the selected site in the list slides from one site to
+the next (.site-pill, top / height with overshoot and a vertical stretch;
+slidingPill also follows the selected item without animation when the
+list is reordered - childList observed). The pill and the site rows sit
+in their own .site-items wrapper with overflow hidden: its bounce past the
+last site first overflowed the scrolling list, a scrollbar flashed and the
+window changed size slightly.
+slidingPill takes options (item, pill, active class) and is also
+used in the colour picker: "Solid / Gradient" tabs and "HEX / RGB"
+buttons (.seg-pill), and the selected point's accent frame (.chip-frame,
+drawn over the chips) sliding between the two "Resulting gradient" chips;
+the swap button makes both colours cross over to the other chip with a
+small overshoot while its icon turns half a turn (0.5 s, keyframes
+alternated so they replay). The update banner (UpdateBanner.svelte) rises
+with jellyRise too, for a real update or the Settings test alike (560 ms,
+bounce 20 % / 8 px max via its ratio / max options; jellyRise scales the
+vertical padding as well, border-box aware, so a padded bar starts at 0);
+off = its old 0.25 s slide-in. Every popup
+window then got the Sites window's jellyZoom (900 ms in / 560 ms out, no
+fade): delete confirmation and the other panel dialogs (PanelDialog), name
+conflict, notifications, release notes, shortcuts (F1), quick preview,
+transfers in progress, queue finished countdown and command, missing
+folder (synchronized browsing), send the differences, opened file
+prompts, search index, master password, sound trimmer, light theme
+confirmation, disconnect all, the Sites window's own dialogs (export,
+import passphrase, keep or replace, password) and the quick connect
+dialog. Store `animationsOn` (derived from settings) in
+stores/settings.js. All use `|global` (mounted by App's {#if}). Setting off =
+duration 0, shown / hidden at once as before. Other animations will use
+the same setting.
+
+---
+
+#169
+Title: [UX] Ask before clearing the search cache
+Labels: enhancement, settings
+Version fixed: v1.8.2
+Description:
+"Clear cache" in Settings > Search emptied the search cache straight away,
+then showed "Search cache cleared". A click by mistake lost every folder
+remembered for every server.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+SettingsPanel.svelte: the button now opens a small confirmation popup
+(confirmClearIndex, same look as the light theme one in a narrower
+variant: .flash-box.small, buttons side by side): "Clear the search
+cache?", a line saying the folders remembered for every server will be
+forgotten and the cache builds up again while browsing and searching,
+"Cancel" (accent, focused) and "Clear" (red outline). Escape / Cancel /
+click outside close it without closing Settings; "Clear" runs the old
+clearSearchIndex() (then "Search cache cleared"). Opens and closes with
+the popup animation (jellyZoom).
+
+---
+
+#170
+Title: [UX] Switch between connection tabs with Ctrl+Tab / Ctrl+Shift+Tab
+Labels: enhancement, ui
+Version fixed: v1.8.2
+Description:
+With several connections open, moving from one tab to another needed the
+mouse. Web browsers switch tabs with Ctrl+Tab and Ctrl+Shift+Tab; the same
+was wanted here.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+App.svelte handleKeydown: Ctrl+Tab = next connection tab, Ctrl+Shift+Tab
+= previous one, in the order of the tab strip, looping at both ends, then
+switchTab(id) like a click on the tab. Only with 2 or more connections;
+works from anywhere, a field included, but not while a window or panel is
+open on top (Settings, Sites, F1, preview, notifications, transfer guard,
+release notes, countdown...) nor inside a panel's own dialog
+([role="dialog"]); preventDefault so the focus doesn't move. The Tab key
+is recognised by e.key "Tab", "ISO_Left_Tab" (what WebKitGTK reports for
+Shift+Tab, which first made Ctrl+Shift+Tab do nothing), e.code "Tab" or
+keyCode 9; utils/focusTrap.js accepts the same, so Shift+Tab stays inside
+popups too. Added to the
+F1 shortcuts window (utils/shortcuts.js, Application group, kTab token).
+
+---

@@ -104,6 +104,10 @@ func (a *App) startup(ctx context.Context) {
 		a.queue.ConnectionClosed(id, true)
 		runtime.EventsEmit(ctx, "connection:lost", map[string]string{"id": id, "host": host})
 	})
+	// Command log (Journal tab of the transfer queue, v1.8.2 #167).
+	connection.SetLogSink(func(lines []connection.LogLine) {
+		runtime.EventsEmit(ctx, "cmdlog:lines", lines)
+	})
 	a.migratePasswords()
 	a.initOpenFiles()
 	a.searchIdx = searchindex.NewManager()
@@ -592,6 +596,7 @@ func (a *App) TestConnection(cfg connection.Config) error {
 	} else {
 		client = connection.NewFTPClient(cfg)
 	}
+	connection.AttachLog(client, "", cfg.Host) // shown under "All connections"
 
 	ch := make(chan error, 1)
 	go func() {

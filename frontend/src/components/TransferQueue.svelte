@@ -1,7 +1,12 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   import { t } from '../i18n/index.js';
   import { transfers, cancelTransfer, cancelAllTransfers, retryTransfer, abandonTransfer, clearTransfers, removeTransfer, formatBytes, progressPct, queueVisible, queueTabRequest, accountKey, resumeBannerDismissed } from '../stores/transfers.js';
-  import { connections } from '../stores/connection.js';
+  import { connections, activeConnectionId } from '../stores/connection.js';
+  import { cmdLog, clearCmdLog, isLogError, logText, logTime, LOG_MARK } from '../stores/cmdlog.js';
+  import { tick } from 'svelte';
+  import { jellyRise } from '../utils/motion.js';
   import { notify } from '../stores/notify.js';
   import { settings, saveSettings } from '../stores/settings.js';
   import { queueDoneAction, queueDoneOnce } from '../stores/queueDone.js';
@@ -120,7 +125,48 @@
     { key: 'done', label: $t('success'), count: done.length },
   ];
 
-  $: currentList = activeTab === 'pending' ? pending : activeTab === 'failed' ? failed : done;
+  $: currentList = activeTab === 'pending' ? pending : activeTab === 'failed' ? failed : activeTab === 'done' ? done : [];
+
+  // ── Command log tab (v1.8.2 #167) ─────────────────────────────────────────
+  // 'all' or 'active' (lines of the active tab's connection), offered only
+  // with 2+ open connections.
+  let logFilter = localStorage.getItem('glideftp_cmdlog_filter') === 'active' ? 'active' : 'all';
+  function setLogFilter(v) {
+    logFilter = v;
+    localStorage.setItem('glideftp_cmdlog_filter', v);
+  }
+  $: filterActive = logFilter === 'active' && $connections.length > 1;
+  $: logLines = filterActive ? $cmdLog.filter(l => l.connId === $activeConnectionId) : $cmdLog;
+
+  // Follows the new lines while the view is at the bottom; scrolling up
+  // stops following (to read), scrolling back down resumes.
+  let logBody;
+  let logFollow = true;
+  function onLogScroll() {
+    logFollow = logBody.scrollHeight - logBody.scrollTop - logBody.clientHeight < 24;
+  }
+  async function scrollLogToEnd() {
+    await tick();
+    if (logBody && logFollow) logBody.scrollTop = logBody.scrollHeight;
+  }
+  $: if (activeTab === 'log' && logLines) scrollLogToEnd();
+  $: if (activeTab !== 'log') logFollow = true;
+
+  let logCopied = false;
+  let logCopiedTimer;
+  async function copyLog() {
+    const text = logLines
+      .map(l => `${logTime(l)}  ${l.host || ''}  ${LOG_MARK[l.kind] || ''} ${logText(l, $t)}`)
+      .join('\n');
+    try {
+      await navigator.clipboard.writeText(text);
+      logCopied = true;
+      clearTimeout(logCopiedTimer);
+      logCopiedTimer = setTimeout(() => logCopied = false, 1500);
+    } catch (e) {
+      notify(e?.toString() || $t('unknownError'), 'error');
+    }
+  }
 
   function statusClass(job) {
     return job.status;
@@ -197,7 +243,7 @@
 
 <svelte:window on:click={closeQdMenu} on:keydown={(e) => { if (qdMenu && e.key === 'Escape') closeQdMenu(); }} />
 
-<div class="queue-panel" style="height: {queueHeight}px;" on:contextmenu={openQdMenu}>
+<div class="queue-panel" style="height: {queueHeight}px;" on:contextmenu={openQdMenu} transition:jellyRise|global={{ enabled: $settings?.animations !== false }}>
   <div class="queue-resize-handle" class:active={resizing} on:mousedown={startResize}></div>
   <div class="queue-header">
     <span class="queue-title">{$t('transferQueue')}</span>
@@ -212,6 +258,10 @@
           {#if tab.count > 0}<span class="badge">{tab.count}</span>{/if}
         </button>
       {/each}
+      <span class="tab-sep"></span>
+      <button class="tab log-tab" class:active={activeTab === 'log'} on:click={() => activeTab = 'log'} title={$t('cmdLogTabHint')}>
+        {$t('cmdLogTab')}
+      </button>
     </div>
     <div class="queue-actions">
       {#if badgeLabel}
@@ -232,7 +282,19 @@
           {$t('cancelAllTransfers')}
         </button>
       {/if}
-      {#if activeTab !== 'pending' && currentList.length > 0}
+      {#if activeTab === 'log'}
+        {#if $connections.length > 1}
+          <div class="log-filter">
+            <button class:on={!filterActive} on:click={() => setLogFilter('all')}>{$t('cmdLogAll')}</button>
+            <button class:on={filterActive} on:click={() => setLogFilter('active')}>{$t('cmdLogActive')}</button>
+          </div>
+        {/if}
+        <button class="small-btn" disabled={logLines.length === 0} on:click={copyLog} title={$t('cmdLogCopyHint')}>
+          {logCopied ? $t('cmdLogCopied') : $t('cmdLogCopy')}
+        </button>
+        <button class="small-btn" disabled={$cmdLog.length === 0} on:click={clearCmdLog}>{$t('clear')}</button>
+      {/if}
+      {#if activeTab !== 'pending' && activeTab !== 'log' && currentList.length > 0}
         <button class="small-btn" on:click={() => {
           if (activeTab === 'failed') { clearTransfers('failed'); clearTransfers('cancelled'); }
           else clearTransfers('done');
@@ -244,6 +306,22 @@
     </div>
   </div>
 
+  {#if activeTab === 'log'}
+    <div class="queue-body log-body" bind:this={logBody} on:scroll={onLogScroll}>
+      {#if logLines.length === 0}
+        <div class="empty">{$t('cmdLogEmpty')}</div>
+      {:else}
+        {#each logLines as line (line.seq)}
+          <div class="log-line {line.kind}" class:err={isLogError(line)}>
+            <span class="log-time">{logTime(line)}</span>
+            <span class="log-host" title={line.host}>{line.host || ''}</span>
+            <span class="log-mark">{LOG_MARK[line.kind] || ''}</span>
+            <span class="log-text">{logText(line, $t)}</span>
+          </div>
+        {/each}
+      {/if}
+    </div>
+  {:else}
   <div class="queue-body">
     {#if currentList.length === 0}
       <div class="empty">{$t('noTransfers')}</div>
@@ -292,6 +370,7 @@
       {/each}
     {/if}
   </div>
+  {/if}
 </div>
 
 {#if qdMenu}
@@ -333,7 +412,7 @@
 
 {#if cmdPrompt}
   <div class="qd-overlay" on:click|self={() => cmdPrompt = null}>
-    <div
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }}
       class="qd-box"
       role="dialog"
       aria-modal="true"
@@ -428,6 +507,79 @@
   color: var(--accent);
   border-bottom-color: var(--accent);
 }
+
+/* ── Command log tab (v1.8.2 #167): red, after a thin separator ── */
+.tab-sep {
+  width: 1px;
+  height: 14px;
+  background: var(--border);
+  align-self: center;
+  margin: 0 6px;
+}
+.tab.log-tab {
+  color: var(--danger);
+  opacity: 0.75;
+}
+.tab.log-tab:hover,
+.tab.log-tab.active {
+  opacity: 1;
+}
+.tab.log-tab.active {
+  color: var(--danger);
+  border-bottom-color: var(--danger);
+}
+
+.log-filter {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.log-filter button {
+  background: var(--bg-button);
+  border: none;
+  color: var(--text-muted);
+  padding: 2px 8px;
+  font-size: 11px;
+  cursor: pointer;
+}
+.log-filter button + button { border-left: 1px solid var(--border); }
+.log-filter button.on {
+  background: var(--bg-button-hover);
+  color: var(--text-primary);
+}
+.small-btn:disabled { opacity: 0.45; cursor: default; }
+
+.log-body {
+  padding: 4px 0;
+  font-family: ui-monospace, 'JetBrains Mono', 'DejaVu Sans Mono', Consolas, monospace;
+  font-size: 11.5px;
+  font-variant-ligatures: none; /* "->" stays "->" (server texts shown as is) */
+  user-select: text;
+}
+.log-line {
+  display: flex;
+  gap: 10px;
+  padding: 1px 12px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+.log-line:hover { background: var(--bg-hover, rgba(255, 255, 255, 0.03)); }
+.log-time { color: var(--text-muted); flex-shrink: 0; }
+.log-host {
+  color: var(--text-muted);
+  flex-shrink: 0;
+  width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.log-mark { flex-shrink: 0; width: 12px; text-align: center; color: var(--text-muted); }
+.log-text { white-space: pre-wrap; word-break: break-all; }
+.log-line.cmd { color: var(--text-primary); }
+.log-line.cmd .log-mark { color: var(--accent); }
+.log-line.info { color: var(--text-muted); font-style: italic; }
+.log-line.err, .log-line.err .log-mark { color: var(--danger); }
 
 .badge {
   background: var(--accent-bg);
@@ -617,7 +769,7 @@
 }
 
 /* ── Accent gradient mode ── */
-:global(html[data-accent-gradient]) .tab.active,
+:global(html[data-accent-gradient]) .tab.active:not(.log-tab),
 :global(html[data-accent-gradient]) .job-direction,
 :global(html[data-accent-gradient]) .job-status.running,
 :global(html[data-accent-gradient]) .speed-label,
@@ -629,7 +781,7 @@
 }
 /* text-fill-color is inherited: keep the count badge's number visible */
 :global(html[data-accent-gradient]) .tab.active .badge { -webkit-text-fill-color: white; }
-:global(html[data-accent-gradient]) .tab.active { border-image: var(--accent-gradient) 1; }
+:global(html[data-accent-gradient]) .tab.active:not(.log-tab) { border-image: var(--accent-gradient) 1; }
 
 /* ── After the queue: badge, menu, command prompt ─────────────────────── */
 .qd-badge {

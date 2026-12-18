@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // v1.8.1 - sound trimmer: choose the section of the custom notification
   // sound that is played (TRIM_MIN_SECONDS to MAX_SOUND_SECONDS). Opened by
   // SettingsPanel: on its own after loading a sound longer than
@@ -512,7 +514,7 @@
 </script>
 
 <div class="trim-overlay" on:mousedown={(e) => (downOnBackdrop = e.target === e.currentTarget)} on:click|self={backdropClick} on:keydown={onKeydown}>
-  <div class="trim-box" use:trapFocus role="dialog" aria-modal="true" aria-label={$t('trimTitle')}>
+  <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="trim-box" use:trapFocus role="dialog" aria-modal="true" aria-label={$t('trimTitle')}>
     <div class="trim-header">
       <div class="trim-titles">
         <h2>{$t('trimTitle')}</h2>

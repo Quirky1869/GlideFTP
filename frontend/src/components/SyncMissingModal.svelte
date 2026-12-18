@@ -1,4 +1,6 @@
 <script>
+  import { jellyZoom } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
   // v1.8.0 point 6 - synchronized browsing: the matching folder is missing
   // on the other side (state in stores/syncBrowse.js). Radio choices are
   // buttons (hidden native inputs don't work on WebKit-GTK).
@@ -28,7 +30,7 @@
 
 {#if $syncPrompt}
   <div class="sm-overlay" on:click|self={() => answerSyncPrompt('cancel')}>
-    <div class="sm-box" use:trapFocus role="dialog" aria-modal="true">
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="sm-box" use:trapFocus role="dialog" aria-modal="true">
       <div class="sm-title">
         {(local ? $t('syncMissingLocal') : $t('syncMissingRemote')).split('{path}')[0]}<span class="sm-path">{$syncPrompt.path}</span>{(local ? $t('syncMissingLocal') : $t('syncMissingRemote')).split('{path}')[1] || ''}
       </div>
