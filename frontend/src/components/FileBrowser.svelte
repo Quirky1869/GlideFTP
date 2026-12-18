@@ -281,13 +281,12 @@
   }
 
   // ── Hold Delete to delete (v1.8.1 #162, setting holdToDelete) ──
-  // Pressing Delete fills a red bar on the selected rows; at the end of
-  // holdToDeleteSeconds they are deleted without the dialog. Released
-  // earlier = the normal Delete (dialog, or direct delete when "Confirm
-  // before deleting" is off). Escape, another key, a click or the window
-  // losing the focus cancel without deleting.
+  // Pressing Delete fills a red bar on the selected rows. Held until the end
+  // of holdToDeleteSeconds = the normal Delete (the dialog when "Confirm
+  // before deleting" is on, else deleted at once). Released earlier, Escape,
+  // another key, a click or the window losing the focus = nothing happens.
   let holdDelete = null; // { entries, paths: Set, timer }
-  let holdRelease = null; // keyup → short press, slightly delayed (see onHoldKeyup)
+  let holdRelease = null; // keyup → cancel, slightly delayed (see onHoldKeyup)
   $: holdPaths = holdDelete?.paths;
   $: holdMs = Math.round(Math.min(3, Math.max(1, Number($settings?.holdToDeleteSeconds) || 2)) * 1000);
 
@@ -318,20 +317,19 @@
 
   function cancelHoldDelete() { stopHoldDelete(); }
 
-  // Some systems send a key release between auto-repeats: wait a moment, a
-  // repeated keydown (handlePanelKeydown) cancels this short press.
+  // Released before the end: nothing is deleted. Some systems send a key
+  // release between auto-repeats: wait a moment, a repeated keydown
+  // (handlePanelKeydown) keeps the hold going.
   function onHoldKeyup(e) {
     if (e.key !== 'Delete' || !holdDelete) return;
     clearTimeout(holdRelease);
-    holdRelease = setTimeout(() => {
-      const h = stopHoldDelete();
-      if (h) handleDelete(h.entries);
-    }, 40);
+    holdRelease = setTimeout(cancelHoldDelete, 40);
   }
 
+  // Held to the end: the usual Delete (dialog or direct, per confirmOnDelete).
   function finishHoldDelete() {
     const h = stopHoldDelete();
-    if (h && !deleting && !confirmDeleteEntries) doDeleteAll(h.entries);
+    if (h && !deleting && !confirmDeleteEntries) handleDelete(h.entries);
   }
 
   onDestroy(stopHoldDelete);

@@ -1419,7 +1419,7 @@ Description:
 Deleting from the keyboard always went through the confirmation dialog (or
 deleted at once when "Confirm before deleting" was off). A quicker but still
 deliberate way was wanted: hold the Delete key, see a red bar fill the
-selected items from left to right, and have them deleted at the end, with an
+selected items from left to right, and only delete when it is full, with an
 option in Settings to turn it on or off.
 
 Solution (closing comment):
@@ -1432,10 +1432,11 @@ stepper for the hold time (text field: accepts "2,5" or "2.5", shown with
 the language's decimal separator, Enter/blur commit, arrows +/-0.1). FileBrowser.svelte: with the option on, Delete on
 a selection starts startHoldDelete(): every selected row (list, search
 results, tree) gets the .hold-delete class, a red ::after bar scaled from
-left to right over --hold-ms. At the end the items are deleted directly
-(doDeleteAll, no dialog). Released earlier = the usual Delete: the dialog,
-or a direct delete when "Confirm before deleting" is off. Escape, any other
-key, a click or the window losing the focus cancel without deleting.
+left to right over --hold-ms. Held to the end = the usual Delete
+(handleDelete: the dialog when "Confirm before deleting" is on, else a
+direct delete). Released earlier, Escape, any other key, a click or the
+window losing the focus = nothing happens (user's choice: an early release
+used to open the dialog).
 Keyboard auto-repeats are ignored (e.repeat), and a key release followed by
 a repeat within 40 ms (sent by some systems) does not count as a release.
 Keyboard only: the right-click "Delete" keeps the dialog.
