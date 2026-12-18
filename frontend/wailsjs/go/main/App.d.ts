@@ -92,6 +92,8 @@ export function GetLocalHome():Promise<string>;
 
 export function GetLocalParent(arg1:string):Promise<string>;
 
+export function GetLocalPlaces():Promise<Array<fs.Place>>;
+
 export function GetLocalRoots():Promise<Array<fs.FileEntry>>;
 
 export function GetReleaseNotes(arg1:string):Promise<string>;

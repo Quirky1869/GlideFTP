@@ -170,6 +170,10 @@ export function GetLocalParent(arg1) {
   return window['go']['main']['App']['GetLocalParent'](arg1);
 }
 
+export function GetLocalPlaces() {
+  return window['go']['main']['App']['GetLocalPlaces']();
+}
+
 export function GetLocalRoots() {
   return window['go']['main']['App']['GetLocalRoots']();
 }

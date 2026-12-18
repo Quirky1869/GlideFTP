@@ -1376,3 +1376,68 @@ the panel (stopPropagation), so that Enter can't also open a folder that
 was selected before.
 
 ---
+#161
+Title: [UX] Usual folders and drives listed under the local path bar and the default local directory
+Labels: enhancement, file-browser, settings
+Version fixed: v1.8.1
+Description:
+To go to another place on the computer, the local path had to be typed in
+full: no list of the usual folders (home, Desktop, Downloads...) or of the
+drives, on Linux as on Windows. The Settings "Default local directory"
+field had the same problem (typed path or "..." dialog only). On Windows the
+folder autocomplete of the path bar did not even work: it only knew "/" as
+a separator, so C:\Users\... never got a suggestion.
+
+Solution (closing comment):
+Changed in v1.8.1.
+
+internal/fs/places*.go + app_places.go: GetLocalPlaces() returns, read on
+each call, the existing user folders (home, Desktop, Documents, Downloads,
+Pictures, Music, Videos) then the drives. Linux: real (translated) names
+from ~/.config/user-dirs.dirs (e.g. ~/Téléchargements), English names
+otherwise; drives = "/" + mounted disks in /run/media/<user>, /media/<user>,
+/media, /mnt. Windows: known folders through SHGetKnownFolderPath (follows
+folders moved to OneDrive or another drive) and every drive letter in use
+(GetLogicalDrives; an empty card reader / DVD drive is left out).
+PlacesList.svelte shows them in two groups (Folders / Drives) with an icon,
+the translated name and the path; the current folder is in accent colour.
+Local path bar (FileBrowser.svelte): the list opens as soon as the bar is
+clicked; typing switches to the folder autocomplete (an emptied field shows
+the list again); arrows + Enter or a click open the place directly.
+Settings > Default local directory: same list while the field has the focus
+(fixed position, opens upwards near the bottom of the window, closes on
+scroll / typing / Escape without closing Settings); a pick fills the field
+and saves it. Free typing still works everywhere. The autocomplete now also
+splits on "\" and lists the drive root for "C:\...".
+
+---
+#162
+Title: [UX] Hold the Delete key to delete, with a red progress bar on the items
+Labels: enhancement, file-browser, settings
+Version fixed: v1.8.1
+Description:
+Deleting from the keyboard always went through the confirmation dialog (or
+deleted at once when "Confirm before deleting" was off). A quicker but still
+deliberate way was wanted: hold the Delete key, see a red bar fill the
+selected items from left to right, and have them deleted at the end, with an
+option in Settings to turn it on or off.
+
+Solution (closing comment):
+Changed in v1.8.1.
+
+New settings holdToDelete (default off) and holdToDeleteSeconds (1-3 s to
+the tenth, default 2, float64, reset by settings.Load() when out of range), Settings > Interface
+under "Confirm before deleting": a switch with a "?" and, when on, a -/+ 0.1
+stepper for the hold time (text field: accepts "2,5" or "2.5", shown with
+the language's decimal separator, Enter/blur commit, arrows +/-0.1). FileBrowser.svelte: with the option on, Delete on
+a selection starts startHoldDelete(): every selected row (list, search
+results, tree) gets the .hold-delete class, a red ::after bar scaled from
+left to right over --hold-ms. At the end the items are deleted directly
+(doDeleteAll, no dialog). Released earlier = the usual Delete: the dialog,
+or a direct delete when "Confirm before deleting" is off. Escape, any other
+key, a click or the window losing the focus cancel without deleting.
+Keyboard auto-repeats are ignored (e.repeat), and a key release followed by
+a repeat within 40 ms (sent by some systems) does not count as a release.
+Keyboard only: the right-click "Delete" keeps the dialog.
+
+---

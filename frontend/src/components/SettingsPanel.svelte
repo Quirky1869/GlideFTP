@@ -3,12 +3,13 @@
   import { openReleaseNotes } from '../stores/releaseNotes.js';
   import { t, locale } from '../i18n/index.js';
   import { settings, saveSettings, gradientAngle } from '../stores/settings.js';
-  import { BrowseLocalDir, ExportSettings, ImportSettings, GetSearchIndexInfo, ClearSearchIndex, ChooseCustomSound, InstallCustomSound, RemoveCustomSound, GetAppVersion } from '../../wailsjs/go/main/App.js';
+  import { BrowseLocalDir, ExportSettings, ImportSettings, GetSearchIndexInfo, ClearSearchIndex, ChooseCustomSound, InstallCustomSound, RemoveCustomSound, GetAppVersion, GetLocalPlaces } from '../../wailsjs/go/main/App.js';
   import SearchIndexModal from './SearchIndexModal.svelte';
   import { formatBytes } from '../stores/transfers.js';
   import ColorPicker from './ColorPicker.svelte';
   import SoundTrimmer from './SoundTrimmer.svelte';
   import MasterPasswordModal from './MasterPasswordModal.svelte';
+  import PlacesList from './PlacesList.svelte';
   import { security, refreshSecurity, lockApp, resetActivity } from '../stores/security.js';
   import { trapFocus } from '../utils/focusTrap.js';
   import { NOTIFICATION_SOUNDS, CUSTOM_SOUND_ID, MAX_SOUND_SECONDS, playNotificationSound, probeSound, setCustomSoundUrl, getCustomSoundUrl, customSegment } from '../utils/sound.js';
@@ -150,6 +151,47 @@
     savedTimer = setTimeout(() => saved = false, 2000);
     onSaved(snapshot);
   }
+
+  // Default local directory: usual locations listed under the field while it
+  // has the focus (v1.8.1 #161). Fixed position, the card clips overflow.
+  let dirInput;
+  let dirPlaces = [];
+  let dirPlacesPos = null; // { left, top, width, above }
+  let dirHighlighted = -1;
+
+  function placeDirList() {
+    if (!dirInput) return;
+    const r = dirInput.getBoundingClientRect();
+    const above = r.bottom + 350 > window.innerHeight && r.top > 350;
+    dirPlacesPos = { left: r.left, top: above ? r.top : r.bottom, width: r.width, above };
+  }
+  function openDirPlaces() {
+    dirHighlighted = -1;
+    GetLocalPlaces()
+      .then(list => {
+        dirPlaces = list || [];
+        if (document.activeElement === dirInput && dirPlaces.length) placeDirList();
+      })
+      .catch(() => {});
+    document.addEventListener('scroll', closeDirPlaces, true);
+  }
+  function closeDirPlaces() {
+    dirPlacesPos = null;
+    document.removeEventListener('scroll', closeDirPlaces, true);
+  }
+  function pickDirPlace(p) {
+    form = { ...form, defaultLocalDir: p.path };
+    closeDirPlaces();
+    dirInput?.blur(); // saved when the field is left, like a typed path
+  }
+  function dirKeydown(e) {
+    if (!dirPlacesPos) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); dirHighlighted = Math.min(dirHighlighted + 1, dirPlaces.length - 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); dirHighlighted = Math.max(dirHighlighted - 1, -1); }
+    else if (e.key === 'Enter' && dirHighlighted >= 0) { e.preventDefault(); pickDirPlace(dirPlaces[dirHighlighted]); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeDirPlaces(); }
+  }
+  onDestroy(() => document.removeEventListener('scroll', closeDirPlaces, true));
 
   async function browseDir() {
     const dir = await BrowseLocalDir();
@@ -329,7 +371,26 @@
     caseSensitiveSort: false,
     autoLockValue: 0,
     autoLockUnit: 'minutes',
+    holdToDelete: false,
+    holdToDeleteSeconds: 2,
   };
+
+  // ── Hold Delete to delete (v1.8.1 #162): hold time 1-3 s, to the tenth ──
+  // Text field (a number input refuses the French decimal comma): accepts
+  // "2,5" or "2.5", shown with the language's separator.
+  let holdSecText = '';
+  let holdSecEditing = false;
+  const clampHoldSec = (v) => Math.max(1, Math.min(3, Math.round(v * 10) / 10));
+  $: if (!holdSecEditing) holdSecText = (Number(form.holdToDeleteSeconds) || 2)
+    .toLocaleString($locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+  function stepHoldSec(delta) {
+    form = { ...form, holdToDeleteSeconds: clampHoldSec((Number(form.holdToDeleteSeconds) || 2) + delta) };
+  }
+  function commitHoldSec() {
+    holdSecEditing = false;
+    const n = parseFloat(String(holdSecText).replace(',', '.'));
+    form = { ...form, holdToDeleteSeconds: Number.isFinite(n) ? clampHoldSec(n) : form.holdToDeleteSeconds };
+  }
 
   // ── Security (v1.8.1): master password ──
   // Its on/off state is not a setting (security.json on the Go side, so an
@@ -604,7 +665,20 @@
         <div class="setting-row">
           <label on:click|self|preventDefault>{$t('defaultLocalDir')} <button type="button" class="help-btn hint-btn" aria-label={$t('defaultLocalDirHint')} on:mouseenter={(e) => openHint(e, 'defaultLocalDirHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'defaultLocalDirHint')} on:blur={closeHint}>?</button></label>
           <div class="input-with-btn">
-            <input type="text" bind:value={form.defaultLocalDir} />
+            <input
+              type="text"
+              bind:this={dirInput}
+              bind:value={form.defaultLocalDir}
+              on:focus={openDirPlaces}
+              on:blur={closeDirPlaces}
+              on:input={closeDirPlaces}
+              on:keydown={dirKeydown}
+            />
+            {#if dirPlacesPos}
+              <div class="dir-places" style="left: {dirPlacesPos.left}px; top: {dirPlacesPos.top}px; width: {dirPlacesPos.width}px;">
+                <PlacesList places={dirPlaces} highlighted={dirHighlighted} current={form.defaultLocalDir} above={dirPlacesPos.above} onPick={pickDirPlace} />
+              </div>
+            {/if}
             <button class="browse-btn" on:click={browseDir}>…</button>
           </div>
         </div>
@@ -839,6 +913,38 @@
             aria-pressed={form.confirmOnDelete}
           ><span class="sw-knob"></span></button>
         </div>
+        <div class="setting-row">
+          <label on:click|self|preventDefault>{$t('holdToDelete')} <button type="button" class="help-btn hint-btn" aria-label={$t('holdToDeleteHint')} on:mouseenter={(e) => openHint(e, 'holdToDeleteHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'holdToDeleteHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.holdToDelete === DEFAULTS.holdToDelete} on:click|stopPropagation={() => resetSetting('holdToDelete')} title={$t('resetToDefault')}>↺</button></label>
+          <button
+            type="button"
+            class="sw"
+            class:on={form.holdToDelete}
+            on:click={() => toggle('holdToDelete')}
+            aria-pressed={form.holdToDelete}
+          ><span class="sw-knob"></span></button>
+        </div>
+        {#if form.holdToDelete}
+          <div class="setting-row">
+            <label on:click|self|preventDefault>{$t('holdToDeleteSeconds')} <button type="button" class="help-btn hint-btn" aria-label={$t('holdToDeleteSecondsHint')} on:mouseenter={(e) => openHint(e, 'holdToDeleteSecondsHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'holdToDeleteSecondsHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.holdToDeleteSeconds === DEFAULTS.holdToDeleteSeconds} on:click|stopPropagation={() => resetSetting('holdToDeleteSeconds')} title={$t('resetToDefault')}>↺</button></label>
+            <div class="num-input">
+              <button class="num-btn" disabled={form.holdToDeleteSeconds <= 1} on:click={() => stepHoldSec(-0.1)}>−</button>
+              <input
+                type="text"
+                class="dec-input"
+                inputmode="decimal"
+                bind:value={holdSecText}
+                on:focus={() => holdSecEditing = true}
+                on:blur={commitHoldSec}
+                on:keydown={(e) => {
+                  if (e.key === 'Enter') e.currentTarget.blur();
+                  else if (e.key === 'ArrowUp') { e.preventDefault(); stepHoldSec(0.1); }
+                  else if (e.key === 'ArrowDown') { e.preventDefault(); stepHoldSec(-0.1); }
+                }}
+              />
+              <button class="num-btn" disabled={form.holdToDeleteSeconds >= 3} on:click={() => stepHoldSec(0.1)}>+</button>
+            </div>
+          </div>
+        {/if}
         <div class="setting-row">
           <label on:click|self|preventDefault>{$t('dateFormat')} <button type="button" class="help-btn hint-btn" aria-label={$t('dateFormatHint')} on:mouseenter={(e) => openHint(e, 'dateFormatHint')} on:mouseleave={closeHint} on:focus={(e) => openHint(e, 'dateFormatHint')} on:blur={closeHint}>?</button> <button class="reset-btn" hidden={form.dateFormat === DEFAULTS.dateFormat} on:click|stopPropagation={() => resetSetting('dateFormat')} title={$t('resetToDefault')}>↺</button></label>
           <select class="date-select" value={dateAdvanced ? DATE_ADVANCED : form.dateFormat} on:change={onDatePresetChange} on:focus={() => now = new Date()}>
@@ -1387,7 +1493,8 @@ h3 {
 /* .num-input input[type="number"] beats the generic input[type="number"] rule further down
    (same specificity before, so its own border, radius and padding won and
    the field sat as a smaller box inside the stepper). */
-.num-input input[type="number"] {
+.num-input input[type="number"],
+.num-input input.dec-input {
   width: 60px;
   height: auto;
   box-sizing: border-box;
@@ -1405,7 +1512,8 @@ h3 {
   -moz-appearance: textfield;
   -webkit-appearance: none;
 }
-.num-input input[type="number"]:focus { border-color: var(--border); }
+.num-input input[type="number"]:focus,
+.num-input input.dec-input:focus { border-color: var(--border); }
 .num-input input::-webkit-inner-spin-button,
 .num-input input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
@@ -1437,6 +1545,8 @@ input:focus { border-color: var(--accent); }
 
 .input-with-btn { display: flex; gap: 6px; flex: 1; }
 .input-with-btn input { flex: 1; }
+/* anchor of the locations list (PlacesList is absolute inside it) */
+.dir-places { position: fixed; height: 0; z-index: 650; }
 
 .browse-btn {
   background: var(--bg-button);

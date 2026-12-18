@@ -4,7 +4,7 @@
   import { t, locale } from '../i18n/index.js';
   import { formatBytes } from '../stores/transfers.js';
   import { settings } from '../stores/settings.js';
-  import { QueueUpload, QueueDownload, QueueUploadResume, QueueDownloadResume, QueueUploadDir, QueueDownloadDir, LocalListDir, RemoteListDir, ExpandLocalPath, LocalCreateFile, RemoteCreateFile, DirSize, CancelDirSizes } from '../../wailsjs/go/main/App.js';
+  import { QueueUpload, QueueDownload, QueueUploadResume, QueueDownloadResume, QueueUploadDir, QueueDownloadDir, LocalListDir, RemoteListDir, ExpandLocalPath, GetLocalPlaces, LocalCreateFile, RemoteCreateFile, DirSize, CancelDirSizes } from '../../wailsjs/go/main/App.js';
   import { EventsOn } from '../../wailsjs/runtime/runtime.js';
   import { queueVisible } from '../stores/transfers.js';
   import { trapFocus } from '../utils/focusTrap.js';
@@ -22,6 +22,7 @@
   import { compareEntries, alignEntries } from '../utils/compare.js';
   import { compareNames } from '../utils/sortNames.js';
   import SendDiffModal from './SendDiffModal.svelte';
+  import PlacesList from './PlacesList.svelte';
 
   export let side = 'local';
   export let path = '';
@@ -273,6 +274,62 @@
     }
   }
 
+  // ── Hold Delete to delete (v1.8.1 #162, setting holdToDelete) ──
+  // Pressing Delete fills a red bar on the selected rows; at the end of
+  // holdToDeleteSeconds they are deleted without the dialog. Released
+  // earlier = the normal Delete (dialog, or direct delete when "Confirm
+  // before deleting" is off). Escape, another key, a click or the window
+  // losing the focus cancel without deleting.
+  let holdDelete = null; // { entries, paths: Set, timer }
+  let holdRelease = null; // keyup → short press, slightly delayed (see onHoldKeyup)
+  $: holdPaths = holdDelete?.paths;
+  $: holdMs = Math.round(Math.min(3, Math.max(1, Number($settings?.holdToDeleteSeconds) || 2)) * 1000);
+
+  function startHoldDelete(entries) {
+    stopHoldDelete();
+    holdDelete = {
+      entries,
+      paths: new Set(entries.map(e => e.path)),
+      timer: setTimeout(finishHoldDelete, holdMs),
+    };
+    window.addEventListener('keyup', onHoldKeyup, true);
+    window.addEventListener('mousedown', cancelHoldDelete, true);
+    window.addEventListener('blur', cancelHoldDelete);
+  }
+
+  // Removes the bar and the listeners, returns the hold that was running.
+  function stopHoldDelete() {
+    const h = holdDelete;
+    if (h) clearTimeout(h.timer);
+    clearTimeout(holdRelease);
+    holdRelease = null;
+    holdDelete = null;
+    window.removeEventListener('keyup', onHoldKeyup, true);
+    window.removeEventListener('mousedown', cancelHoldDelete, true);
+    window.removeEventListener('blur', cancelHoldDelete);
+    return h;
+  }
+
+  function cancelHoldDelete() { stopHoldDelete(); }
+
+  // Some systems send a key release between auto-repeats: wait a moment, a
+  // repeated keydown (handlePanelKeydown) cancels this short press.
+  function onHoldKeyup(e) {
+    if (e.key !== 'Delete' || !holdDelete) return;
+    clearTimeout(holdRelease);
+    holdRelease = setTimeout(() => {
+      const h = stopHoldDelete();
+      if (h) handleDelete(h.entries);
+    }, 40);
+  }
+
+  function finishHoldDelete() {
+    const h = stopHoldDelete();
+    if (h && !deleting && !confirmDeleteEntries) doDeleteAll(h.entries);
+  }
+
+  onDestroy(stopHoldDelete);
+
   function cancelDelete() {
     if (deleting) return;
     confirmDeleteEntries = null;
@@ -328,16 +385,37 @@
   let pathSuggestions = [];
   let highlightedSugg = -1;
   let suggDebounce = null;
+  // Local side (v1.8.1 #161): usual locations listed as soon as the bar is
+  // clicked, until something is typed (then the folder autocomplete).
+  let places = [];
+  let showPlaces = false;
 
   function startEditPath() {
     editPathValue = path;
     editingPath = true;
     pathSuggestions = [];
     highlightedSugg = -1;
+    showPlaces = false;
+    if (side === 'local') {
+      GetLocalPlaces()
+        .then(list => {
+          places = list || [];
+          if (editingPath && editPathValue === path) showPlaces = places.length > 0;
+        })
+        .catch(() => {});
+    }
+  }
+
+  function pickPlace(p) {
+    editingPath = false;
+    showPlaces = false;
+    pathSuggestions = [];
+    if (p.path !== path) navigate(p.path, { jump: true });
   }
 
   async function confirmEditPath() {
     editingPath = false;
+    showPlaces = false;
     pathSuggestions = [];
     if (editPathValue && editPathValue !== path) {
       // Only the local side has real environment variables/~ to resolve -
@@ -348,6 +426,11 @@
   }
 
   function handlePathKeydown(e) {
+    if (showPlaces) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); highlightedSugg = Math.min(highlightedSugg + 1, places.length - 1); return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); highlightedSugg = Math.max(highlightedSugg - 1, -1); return; }
+      if (e.key === 'Enter' && highlightedSugg >= 0 && places[highlightedSugg]) { e.preventDefault(); pickPlace(places[highlightedSugg]); return; }
+    }
     if (e.key === 'ArrowDown') {
       highlightedSugg = Math.min(highlightedSugg + 1, pathSuggestions.length - 1);
       e.preventDefault();
@@ -365,6 +448,7 @@
       }
     } else if (e.key === 'Escape') {
       editingPath = false;
+      showPlaces = false;
       pathSuggestions = [];
     }
   }
@@ -372,15 +456,19 @@
   function onPathInput(value) {
     clearTimeout(suggDebounce);
     highlightedSugg = -1;
+    // Typing replaces the list of locations by the folder autocomplete; an
+    // emptied field shows the locations again.
+    showPlaces = side === 'local' && !value && places.length > 0;
     suggDebounce = setTimeout(() => fetchSuggestions(value), 350);
   }
 
   async function fetchSuggestions(value) {
     if (!value || value.length < 2) { pathSuggestions = []; return; }
-    const sep = '/';
-    const lastSepIdx = value.lastIndexOf(sep);
+    // "/" or, for Windows local paths, "\\" (C:\Users\mi → list C:\Users)
+    const lastSepIdx = Math.max(value.lastIndexOf('/'), value.lastIndexOf('\\'));
     if (lastSepIdx < 0) { pathSuggestions = []; return; }
-    const parentDir = lastSepIdx === 0 ? '/' : value.substring(0, lastSepIdx);
+    let parentDir = lastSepIdx === 0 ? '/' : value.substring(0, lastSepIdx);
+    if (/^[A-Za-z]:$/.test(parentDir)) parentDir += '\\'; // drive root
     const prefix = value.substring(lastSepIdx + 1).toLowerCase();
     try {
       const list = side === 'local' ? await LocalListDir(parentDir) : await RemoteListDir(parentDir);
@@ -1247,6 +1335,17 @@
   }
 
   function handlePanelKeydown(e) {
+    // Delete held: its auto-repeats keep the bar going, any other key stops it
+    if (holdDelete) {
+      if (e.key === 'Delete') {
+        e.preventDefault();
+        clearTimeout(holdRelease);
+        holdRelease = null;
+        return;
+      }
+      cancelHoldDelete();
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); return; }
+    }
     // Rename input left open (taken name / refused) without the focus
     if (renamingEntry && e.key === 'Escape' && !e.target.closest?.('input')) { cancelRename(); return; }
     if (renamingEntry || editingPath || confirmDeleteEntries || sendDiffItems) return;
@@ -1315,6 +1414,11 @@
       }
       if (key === 'Delete' && selected.length > 0) {
         e.preventDefault();
+        if ($settings?.holdToDelete) {
+          // Auto-repeats left over after a finished hold are ignored
+          if (!e.repeat && !deleting) startHoldDelete([...selected]);
+          return;
+        }
         handleDelete(selected);
         return;
       }
@@ -1803,7 +1907,7 @@
 <div
   class="browser"
   class:drag-over={dragOver}
-  style="--date-col-w: {colW.date ?? dateColWidth}px; --size-col-w: {colW.size ?? 80}px;{colW.name ? ` --name-col-w: ${colW.name}px;` : ''}"
+  style="--hold-ms: {holdMs}ms; --date-col-w: {colW.date ?? dateColWidth}px; --size-col-w: {colW.size ?? 80}px;{colW.name ? ` --name-col-w: ${colW.name}px;` : ''}"
   bind:this={panelEl}
   tabindex="-1"
   on:keydown={handlePanelKeydown}
@@ -1830,7 +1934,10 @@
             on:blur={() => { if (pathSuggestions.length === 0) confirmEditPath(); }}
             autofocus
           />
-          {#if pathSuggestions.length > 0}
+          {#if showPlaces}
+            <PlacesList {places} highlighted={highlightedSugg} current={path} onPick={pickPlace} />
+          {/if}
+          {#if pathSuggestions.length > 0 && !showPlaces}
             <div class="path-autocomplete">
               {#each pathSuggestions as s, i}
                 <div
@@ -2020,6 +2127,7 @@
             class:rename-dup={dupMarkPath === entry.path}
             class:selected={selected.some(s => s.path === entry.path)}
             class:is-dir={entry.isDir}
+            class:hold-delete={holdPaths?.has(entry.path)}
             draggable={true}
             on:click={(e) => handleClick(e, entry)}
             on:dblclick={() => handleSearchResultDblClick(entry)}
@@ -2077,6 +2185,7 @@
           class:rename-dup={dupMarkPath === node.path}
           class:tree-active={node.isDir && node.path === path}
           class:tree-selected={!node.isDir && node.path === treeSelected}
+          class:hold-delete={holdPaths?.has(node.path)}
           class:tree-file-row={!node.isDir}
           class:drag-target={node.isDir && rowDragOverPath === node.path}
           style="padding-left: {8 + node.depth * 16}px"
@@ -2208,6 +2317,7 @@
             title={cmpTitle(mark, $t, dateFormat, $locale)}
             class:selected={selected.some(s => s.path === entry.path)}
             class:is-dir={entry.isDir}
+            class:hold-delete={holdPaths?.has(entry.path)}
             class:drag-target={entry.isDir && rowDragOverPath === entry.path}
             draggable={true}
             on:click={(e) => handleClick(e, entry)}
@@ -2859,6 +2969,23 @@
   transition: background 0.08s;
 }
 .file-row:hover { background: var(--bg-hover); }
+/* Hold Delete to delete (v1.8.1 #162): red bar filling the row from left
+   to right during the hold, then the row is deleted. */
+.file-row.hold-delete, .tree-row.hold-delete { position: relative; }
+.file-row.hold-delete::after, .tree-row.hold-delete::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--danger);
+  opacity: 0.35;
+  transform-origin: left center;
+  transform: scaleX(0);
+  animation: hold-delete-fill var(--hold-ms, 2000ms) linear forwards;
+  pointer-events: none;
+}
+@keyframes hold-delete-fill {
+  to { transform: scaleX(1); }
+}
 /* Panel comparison - FileZilla's colours (yellow only here, green newer,
    red other size); the left bar stays visible on a selected row. */
 .file-row.cmp-only  { background: var(--cmp-only-bg);  box-shadow: inset 3px 0 0 var(--cmp-only); }

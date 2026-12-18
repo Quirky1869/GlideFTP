@@ -156,6 +156,22 @@ export namespace fs {
 		    return a;
 		}
 	}
+	export class Place {
+	    kind: string;
+	    path: string;
+	    name?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Place(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.path = source["path"];
+	        this.name = source["name"];
+	    }
+	}
 
 }
 
@@ -361,6 +377,8 @@ export namespace settings {
 	    caseSensitiveSort: boolean;
 	    autoLockValue: number;
 	    autoLockUnit: string;
+	    holdToDelete: boolean;
+	    holdToDeleteSeconds: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -410,6 +428,8 @@ export namespace settings {
 	        this.caseSensitiveSort = source["caseSensitiveSort"];
 	        this.autoLockValue = source["autoLockValue"];
 	        this.autoLockUnit = source["autoLockUnit"];
+	        this.holdToDelete = source["holdToDelete"];
+	        this.holdToDeleteSeconds = source["holdToDeleteSeconds"];
 	    }
 	}
 

@@ -2,6 +2,7 @@ package settings
 
 import (
 	"encoding/json"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -75,6 +76,11 @@ type Settings struct {
 	// is on (its own state lives in security.json, never in this file).
 	AutoLockValue int    `json:"autoLockValue"`
 	AutoLockUnit  string `json:"autoLockUnit"`
+	// Hold Delete to delete (v1.8.1 #162): a red bar fills the selected rows
+	// for HoldToDeleteSeconds (1-3, to the tenth), then they are deleted
+	// without the dialog.
+	HoldToDelete        bool    `json:"holdToDelete"`
+	HoldToDeleteSeconds float64 `json:"holdToDeleteSeconds"`
 }
 
 func Default() *Settings {
@@ -110,6 +116,7 @@ func Default() *Settings {
 		CheckUpdates:                   true,
 		CompareBy:                      "size",
 		AutoLockUnit:                   "minutes",
+		HoldToDeleteSeconds:            2,
 	}
 }
 
@@ -157,6 +164,10 @@ func Load() (*Settings, error) {
 	if s.AutoLockUnit != "minutes" && s.AutoLockUnit != "hours" {
 		s.AutoLockUnit = "minutes"
 	}
+	if s.HoldToDeleteSeconds < 1 || s.HoldToDeleteSeconds > 3 {
+		s.HoldToDeleteSeconds = Default().HoldToDeleteSeconds
+	}
+	s.HoldToDeleteSeconds = math.Round(s.HoldToDeleteSeconds*10) / 10
 	if s.AccentGradientAngle < 0 || s.AccentGradientAngle > 360 {
 		s.AccentGradientAngle = Default().AccentGradientAngle
 	}
