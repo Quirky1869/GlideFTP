@@ -427,3 +427,73 @@ The Wails WebView on Linux uses WebKit-GTK. These patterns are broken and **must
 - **Dashes**: always use `-` (hyphen). Never use `-` (em dash) in any generated text, release notes, or documentation.
 - **Never name another app (FileZilla...) in user-facing text**: i18n strings, release notes, README. GlideFTP stands on its own (user's rule, 2026-11-03); comparisons with FileZilla are fine in code comments and in these notes only.
 - **No " - " separator in release notes**: in `v{version}.md` prose (EN and FR), never join two clauses with " - "; use a comma, a colon or two sentences instead (the user rewrote the v1.7.9 notes this way by hand). Hyphens inside words, ranges or file names are fine. When editing an existing `v{version}.md`, keep the user's manual rewordings.
+
+## Propositions d'amélioration retenues (2026-12-18)
+
+**Règle du user :** quand il demande d'afficher les prochaines releases / étapes / améliorations, afficher cette liste **telle quelle** (texte ci-dessous, sans reformuler). Retirer un point d'ici (et de la mémoire) seulement quand il est intégré au projet, ou sur demande explicite de suppression. Points refusés par le user, à ne plus proposer : synchronisation récursive (ex-4), filtre rapide dans le dossier courant (ex-6, Ctrl+F lui suffit), vérification CI à chaque push (ex-12, il teste lui-même en local), signature de l'exe Windows (ex-14, pas l'ambition pour l'instant).
+
+### 🔴 Sécurité : ce que je ferais en priorité
+
+**1. Vérifier l'identité des serveurs SFTP.**
+Aujourd'hui, `sftp.go` accepte n'importe quelle clé de serveur (`InsecureIgnoreHostKey`). Quelqu'un placé entre toi et le serveur, par exemple sur un Wi-Fi public, peut donc se faire passer pour ton serveur et récupérer ton mot de passe sans que GlideFTP ne s'en aperçoive.
+- **Correction :** retenir l'empreinte du serveur à la première connexion, comme `ssh` avec `known_hosts`.
+- **Si l'empreinte change :** afficher une alerte claire « L'identité du serveur a changé », avec les choix Accepter / Refuser.
+- C'est, à mon avis, le point le plus important du projet aujourd'hui, d'autant que tu as investi dans le mot de passe maître.
+
+**2. Mieux gérer les certificats en FTPS.**
+Le FTPS explicite existe déjà. En revanche, un NAS a presque toujours un certificat auto-signé, et je ne suis pas sûr du comportement actuel : soit la connexion échoue, soit elle accepte tout. C'est à vérifier.
+- **Correction proposée :** le même principe que pour le SFTP. On affiche le certificat, l'utilisateur l'accepte une fois, et GlideFTP le retient.
+
+### 🟢 Fonctionnalités à forte valeur
+
+**3. Glisser-déposer depuis l'explorateur du système.**
+CLAUDE.md dit que c'est impossible avec WebKitGTK, mais Wails v2.15 a une fonction native pour ça (`DragAndDrop.EnableFileDrop` + `OnFileDrop`). Elle fournit les vrais chemins des fichiers déposés. Pouvoir déposer des fichiers du bureau directement dans le panneau serveur est souvent la première chose qu'un utilisateur essaie.
+
+**5. Journal des commandes.**
+On en a eu besoin cette semaine avec la corbeille du NAS. Ce serait un panneau, ou un onglet de la file d'attente, qui affiche les commandes FTP et SFTP et les réponses du serveur, avec les mots de passe masqués. C'est précieux pour diagnostiquer un serveur capricieux, et ça t'aidera aussi quand des utilisateurs signaleront des problèmes.
+
+**7. Dossiers dans le gestionnaire de sites.**
+Ranger les sites par groupe (Perso, Clients, NAS...), avec des dossiers repliables. C'est utile dès qu'on dépasse une dizaine de sites.
+
+**8. Notifications du système.**
+En fin de file d'attente, quand GlideFTP est réduit ou en arrière-plan. Tu avais dit « peut-être plus tard », je le remets dans la liste.
+
+### 🟡 Confort
+
+- **Aperçu rapide** : la barre d'espace affiche une image ou un fichier texte sans l'ouvrir dans une autre application.
+- **Somme de contrôle après transfert**, en option : sur les serveurs SFTP qui le permettent, vérifier que le fichier reçu est identique à l'original.
+- **Planifier une file d'attente** : la lancer à une heure donnée, par exemple la nuit.
+- **Ordre de la file d'attente** : glisser un transfert en tête de liste.
+- **Aide-mémoire des raccourcis** : une fenêtre ouverte par `?` ou F1 qui liste tous les raccourcis. Il y en a maintenant beaucoup (Ctrl+O, Ctrl+Y, F5, Ctrl+Shift+N, Suppr maintenu...).
+- **Mode portable sur Windows** : les paramètres sont rangés à côté du `.exe` pour l'emporter sur une clé USB.
+
+### 🔧 Technique et maintenance (invisible pour l'utilisateur)
+
+**9. Découper `FileBrowser.svelte` (3 472 lignes).**
+Ce fichier fait tout : la liste, l'arborescence, la recherche, le menu clic droit, les conflits, le renommage, les favoris... Chaque nouvelle fonction devient plus risquée à ajouter. On pourrait en sortir l'arborescence, le menu contextuel et la fenêtre de conflits dans des composants séparés, petit à petit, sans changer le comportement.
+
+**10. Un composant `SettingRow` pour les Paramètres (2 020 lignes).**
+Chaque ligne répète la même structure : libellé, « ? », ↺, interrupteur. Un composant réutilisable réduirait fortement la taille du fichier et éviterait d'oublier le « ? » ou le ↺ sur un nouveau réglage.
+
+**11. Des tests automatiques.**
+**L'idée :** écrire des petits programmes qui vérifient automatiquement que certaines parties de GlideFTP donnent toujours le bon résultat.
+
+**Pourquoi :** certaines fonctions ne font que du calcul, sans rien afficher. Quand l'une d'elles se casse à la suite d'une autre modification, rien ne plante et aucun message d'erreur n'apparaît. Le résultat est simplement faux, et on ne s'en rend compte que bien plus tard, si on s'en rend compte. Par exemple :
+- **la comparaison des panneaux** colore un fichier en vert alors qu'il devrait être en rouge ;
+- **le tri par nom** range les fichiers dans le mauvais ordre ;
+- **le format de date** affiche le mois à la place des minutes ;
+- **les Paramètres** acceptent une valeur invalide au chargement ;
+- **la reprise d'un transfert** repart du mauvais endroit et produit un fichier corrompu.
+
+**Comment :** pour chacune de ces fonctions, on écrit des exemples avec le résultat attendu. Par exemple : « un fichier de 10 Mo dont 4 Mo sont déjà arrivés doit reprendre à 4 Mo ». Une seule commande (`go test` pour le Go, l'équivalent pour le frontend) rejoue tous ces exemples en quelques secondes et signale ceux qui ne donnent plus le bon résultat.
+
+**Ce que ça ne remplace pas :** tes tests à la main dans la vraie fenêtre. Ces tests-là ne vérifient pas l'interface, l'apparence ou le comportement avec un vrai serveur. C'est un filet de sécurité en plus, à lancer avant une release ou après une grosse modification. Il en existe déjà un pour le mot de passe maître (`vault_test.go`).
+
+**13. Monter de version Svelte 3 et Vite 3.**
+Ces versions vieillissent. Passer à Svelte 4 est presque transparent. Svelte 5 serait un gros chantier : c'est à garder pour une version majeure.
+
+### Ma recommandation pour la suite
+
+- **Version 1.8.2 :** le n°1 (empreinte SFTP), puis le n°2 (certificats FTPS). Ce sont de vraies failles, pour peu de code.
+- **Version 1.9.0 :** le n°3 (glisser-déposer depuis le système) et le n°5 (journal), très visibles et bien accueillis par les utilisateurs.
+- **En continu, entre les fonctions :** le n°9 et le n°11, par petites étapes.
