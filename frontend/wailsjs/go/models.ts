@@ -239,6 +239,24 @@ export namespace main {
 	        this.noDefaultApp = source["noDefaultApp"];
 	    }
 	}
+	export class Preview {
+	    kind: string;
+	    data: string;
+	    size: number;
+	    truncated: boolean;
+	
+	    static createFrom(source: any = {}) {
+	        return new Preview(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.kind = source["kind"];
+	        this.data = source["data"];
+	        this.size = source["size"];
+	        this.truncated = source["truncated"];
+	    }
+	}
 	export class RemoteSearchResult {
 	    entries: connection.RemoteFileEntry[];
 	    truncated: boolean;
@@ -379,6 +397,7 @@ export namespace settings {
 	    autoLockUnit: string;
 	    holdToDelete: boolean;
 	    holdToDeleteSeconds: number;
+	    previewSpaceMode: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -430,6 +449,7 @@ export namespace settings {
 	        this.autoLockUnit = source["autoLockUnit"];
 	        this.holdToDelete = source["holdToDelete"];
 	        this.holdToDeleteSeconds = source["holdToDeleteSeconds"];
+	        this.previewSpaceMode = source["previewSpaceMode"];
 	    }
 	}
 

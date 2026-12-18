@@ -26,6 +26,10 @@ export function CancelOpenRemoteFile() {
   return window['go']['main']['App']['CancelOpenRemoteFile']();
 }
 
+export function CancelPreview() {
+  return window['go']['main']['App']['CancelPreview']();
+}
+
 export function CancelSearch() {
   return window['go']['main']['App']['CancelSearch']();
 }
@@ -268,6 +272,14 @@ export function OpenRemoteFile(arg1) {
 
 export function OpenUpdateLink(arg1) {
   return window['go']['main']['App']['OpenUpdateLink'](arg1);
+}
+
+export function PreviewLocalFile(arg1) {
+  return window['go']['main']['App']['PreviewLocalFile'](arg1);
+}
+
+export function PreviewRemoteFile(arg1, arg2) {
+  return window['go']['main']['App']['PreviewRemoteFile'](arg1, arg2);
 }
 
 export function QueueDownload(arg1, arg2) {

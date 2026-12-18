@@ -131,6 +131,7 @@ GlideFTP/
 ├── app_queuedone.go               # Same App struct: after the queue (v1.8.0 #143) - ShutdownComputer (saves queue.json then fs.PowerOff), RunQueueDoneCommand (fs.RunCommand + GLIDEFTP_DONE/FAILED), UnsentOpenedFileCount
 ├── app_transfers.go               # Same App struct: resume / start over / abandon a transfer, stop or pause a connection's transfers, resume paused ones, QuitWithTransfers (v1.8.0 #136)
 ├── app_update.go                  # Same App struct: CheckForUpdate (GitHub releases/latest) + OpenUpdateLink (v1.8.0 #125)
+├── app_preview.go                 # Same App struct: quick preview (Space, v1.8.1 #166) - PreviewLocalFile / PreviewRemoteFile(path, size) / CancelPreview; images ≤ 20 MB as data: URIs, PDF ≤ 20 MB as base64 drawn by pdf.js (PdfView.svelte, pdfjs-dist 4.10.38 legacy build pinned, lazy-loaded chunk + worker), text = first MB (UTF-8 or Latin-1, binary refused), remote download cut after 1 MB for big files; tests app_preview_test.go
 ├── app_places.go                  # Same App struct: GetLocalPlaces (usual folders + drives, internal/fs/places*.go) for the local path bar and Settings default dir (v1.8.1 #161)
 ├── app_security.go                # Same App struct: master password (v1.8.1 #157) - GetSecurityStatus, Unlock/Lock, Enable/Change/Disable/ResetMasterPassword (storage in internal/vault)
 ├── app_sound.go                   # Same App struct: custom notification sound (ChooseCustomSound/InstallCustomSound/GetCustomSound/RemoveCustomSound) (v1.7.9 #120)
@@ -224,6 +225,7 @@ GlideFTP/
         ├── ReleaseNotesModal.svelte # v1.8.0 #133 - release notes window (z-index 4900), opened by stores/releaseNotes.js openReleaseNotes(version); utils/releaseNotes.js keeps the app language's part and renders the Markdown subset (escaped first); header has a "Voir sur GitHub" button with an up-right arrow (v1.8.1 #153, shown once the notes are loaded) opening `releases/tag/v{version}` via `openUpdateLink`
         ├── NotifyModal.svelte      # Global themed popup (accent border, no icon, large bold message) - mounted once in App.svelte, replaces native alert() everywhere
         ├── ShortcutsModal.svelte   # v1.8.1 #165 - keyboard shortcuts window: F1 (App.svelte handleKeydown, not while locked) or the keyboard button right of the logo (`showShortcuts`); closes on F1 / Escape / ✕ top right / backdrop (the user refused a back arrow). List = `utils/shortcuts.js` (SHORTCUT_GROUPS; `kXxx` tokens = translated key names) - **any new shortcut or gesture must be added there**
+        ├── PreviewModal.svelte     # v1.8.1 #166 - quick preview window (stores/preview.js openPreview(side, entry) / closePreview); Space on one selected file in FileBrowser (not in fields) = `startPreviewHold`; setting `previewSpaceMode` 'hold' (default, closes on release) / 'mixed' (short press keeps it open, ≥ 400 ms closes on release) handled by window capture listeners in stores/preview.js (repeats ignored, 40 ms fake-release grace); right-click "Quick preview" opens it kept open; Escape / ✕ / backdrop close (closing cancels a remote download)
         ├── LockScreen.svelte       # v1.8.1 #157 - opaque lock screen (z-index 9000), unlock + "forgot" reset
         ├── MasterPasswordModal.svelte # v1.8.1 #157 - Settings > Sécurité: turn on / change / turn off the master password (one component for the 3 modes; an eye button inside each password field, like LockScreen - never a shared "show passwords" link, user's choice)
         ├── PlacesList.svelte       # v1.8.1 #161 - usual folders (home, Desktop... real XDG / known-folder paths) + drives / mounted disks, under the local path bar (FileBrowser `showPlaces`, until something is typed) and Settings "Default local directory" (fixed position, the card clips overflow); parent drives the keyboard (`highlighted`, `onPick`)
@@ -442,7 +444,7 @@ The Wails WebView on Linux uses WebKit-GTK. These patterns are broken and **must
 
 ## Propositions d'amélioration retenues (2026-12-18)
 
-**Règle du user :** quand il demande d'afficher les prochaines releases / étapes / améliorations, afficher cette liste **telle quelle** (texte ci-dessous, sans reformuler). Retirer un point d'ici (et de la mémoire) seulement quand il est intégré au projet, ou sur demande explicite de suppression. Points refusés par le user, à ne plus proposer : synchronisation récursive (ex-4), filtre rapide dans le dossier courant (ex-6, Ctrl+F lui suffit), vérification CI à chaque push (ex-12, il teste lui-même en local), signature de l'exe Windows (ex-14, pas l'ambition pour l'instant).
+**Règle du user :** quand il demande d'afficher les prochaines releases / étapes / améliorations, afficher cette liste **telle quelle** (texte ci-dessous, sans reformuler). Retirer un point d'ici (et de la mémoire) seulement quand il est intégré au projet, ou sur demande explicite de suppression. Points refusés par le user, à ne plus proposer : synchronisation récursive (ex-4), filtre rapide dans le dossier courant (ex-6, Ctrl+F lui suffit), vérification CI à chaque push (ex-12, il teste lui-même en local), signature de l'exe Windows (ex-14, pas l'ambition pour l'instant), dossiers dans le gestionnaire de sites (ex-7), mode portable Windows (ex-Confort). La section « Ma recommandation pour la suite » a été retirée à sa demande (2026-12-18), ne pas la recréer.
 
 ### 🔴 Sécurité : ce que je ferais en priorité
 
@@ -464,19 +466,14 @@ CLAUDE.md dit que c'est impossible avec WebKitGTK, mais Wails v2.15 a une foncti
 **5. Journal des commandes.**
 On en a eu besoin cette semaine avec la corbeille du NAS. Ce serait un panneau, ou un onglet de la file d'attente, qui affiche les commandes FTP et SFTP et les réponses du serveur, avec les mots de passe masqués. C'est précieux pour diagnostiquer un serveur capricieux, et ça t'aidera aussi quand des utilisateurs signaleront des problèmes.
 
-**7. Dossiers dans le gestionnaire de sites.**
-Ranger les sites par groupe (Perso, Clients, NAS...), avec des dossiers repliables. C'est utile dès qu'on dépasse une dizaine de sites.
-
 **8. Notifications du système.**
 En fin de file d'attente, quand GlideFTP est réduit ou en arrière-plan. Tu avais dit « peut-être plus tard », je le remets dans la liste.
 
 ### 🟡 Confort
 
-- **Aperçu rapide** : la barre d'espace affiche une image ou un fichier texte sans l'ouvrir dans une autre application.
 - **Somme de contrôle après transfert**, en option : sur les serveurs SFTP qui le permettent, vérifier que le fichier reçu est identique à l'original.
 - **Planifier une file d'attente** : la lancer à une heure donnée, par exemple la nuit.
 - **Ordre de la file d'attente** : glisser un transfert en tête de liste.
-- **Mode portable sur Windows** : les paramètres sont rangés à côté du `.exe` pour l'emporter sur une clé USB.
 
 ### 🔧 Technique et maintenance (invisible pour l'utilisateur)
 
@@ -496,9 +493,3 @@ En fin de file d'attente, quand GlideFTP est réduit ou en arrière-plan. Tu ava
 
 **13. Monter de version Svelte 3 et Vite 3.**
 Ces versions vieillissent. Passer à Svelte 4 est presque transparent. Svelte 5 serait un gros chantier : c'est à garder pour une version majeure.
-
-### Ma recommandation pour la suite
-
-- **Version 1.8.2 :** le n°1 (empreinte SFTP), puis le n°2 (certificats FTPS). Ce sont de vraies failles, pour peu de code.
-- **Version 1.9.0 :** le n°3 (glisser-déposer depuis le système) et le n°5 (journal), très visibles et bien accueillis par les utilisateurs.
-- **En continu, entre les fonctions :** le n°11, par petites étapes.

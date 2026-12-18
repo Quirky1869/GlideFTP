@@ -46,6 +46,11 @@ type App struct {
 	openCancel  context.CancelFunc // cancels the download in progress in OpenRemoteFile
 	openSeq     uint64
 
+	// Quick preview (Space) of a remote file being downloaded (app_preview.go).
+	previewMu     sync.Mutex
+	previewCancel context.CancelFunc
+	previewSeq    uint64
+
 	// Remembered remote folders, to speed up searches (app_search.go).
 	searchIdx *searchindex.Manager
 

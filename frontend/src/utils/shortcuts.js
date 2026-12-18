@@ -17,6 +17,7 @@ export const SHORTCUT_GROUPS = [
     title: 'scGroupFiles',
     items: [
       { keys: [['Ctrl', 'A']], label: 'scSelectAll' },
+      { keys: [['kSpace']], label: 'scPreview' },
       { keys: [['F2']], label: 'scRename' },
       { keys: [['kEnter'], ['kEsc']], label: 'scRenameDone' },
       { keys: [['kDelete']], label: 'scDelete' },

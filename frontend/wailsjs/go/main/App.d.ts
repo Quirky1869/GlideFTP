@@ -20,6 +20,8 @@ export function CancelDirSizes(arg1:string):Promise<void>;
 
 export function CancelOpenRemoteFile():Promise<void>;
 
+export function CancelPreview():Promise<void>;
+
 export function CancelSearch():Promise<void>;
 
 export function CancelTransfer(arg1:string):Promise<void>;
@@ -141,6 +143,10 @@ export function OpenLocalFile(arg1:string):Promise<main.OpenResult>;
 export function OpenRemoteFile(arg1:string):Promise<main.OpenResult>;
 
 export function OpenUpdateLink(arg1:string):Promise<void>;
+
+export function PreviewLocalFile(arg1:string):Promise<main.Preview>;
+
+export function PreviewRemoteFile(arg1:string,arg2:number):Promise<main.Preview>;
 
 export function QueueDownload(arg1:string,arg2:string):Promise<void>;
 

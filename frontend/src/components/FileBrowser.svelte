@@ -15,6 +15,7 @@
   import RenameField from './panel/RenameField.svelte';
   import TreeView from './panel/TreeView.svelte';
   import { openEntry } from '../stores/openfile.js';
+  import { openPreview, startPreviewHold } from '../stores/preview.js';
   import {
     clipboard, localCopy, remoteCopy, remoteCopyDir,
     localRename, remoteRename, refreshLocal, refreshRemote, localPath, remotePath,
@@ -1403,6 +1404,13 @@
         navigateUp();
         return;
       }
+      // Space = quick preview of the selected file (image, PDF, text);
+      // held / short press: stores/preview.js (setting previewSpaceMode)
+      if (key === ' ' && selected.length === 1 && !selected[0].isDir) {
+        e.preventDefault();
+        if (!e.repeat) startPreviewHold(side, selected[0]);
+        return;
+      }
       if (key === 'F2' && selected.length === 1) {
         e.preventDefault();
         startRename(selected[0]);
@@ -2228,6 +2236,7 @@
       copyResultPath: copySearchResultPath,
       dirSize: () => computeDirSizes(contextTargets()),
       open: () => { const ent = contextEntry; closeContext(); openEntry(side, ent); },
+      preview: () => { const ent = contextEntry; closeContext(); openPreview(side, ent); },
       toggleFavorite: (isFav) => toggleFavorites(contextTargets(), isFav),
       rename: () => startRename(contextEntry),
       transfer: () => { const ents = contextTargets(); closeContext(); transferEntries(ents); },

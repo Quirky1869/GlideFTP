@@ -41,6 +41,8 @@
   import { transferGuard, answerTransferGuard, askQuitWithTransfers } from './stores/transferGuard.js';
   import ReleaseNotesModal from './components/ReleaseNotesModal.svelte';
   import ShortcutsModal from './components/ShortcutsModal.svelte';
+  import PreviewModal from './components/PreviewModal.svelte';
+  import { preview, closePreview } from './stores/preview.js';
   import { releaseNotes, closeReleaseNotes } from './stores/releaseNotes.js';
   import { checkForUpdateAtStartup } from './stores/update.js';
   import { notification, closeNotify } from './stores/notify.js';
@@ -129,6 +131,7 @@
       if ($syncPrompt) { answerSyncPrompt('cancel'); return; }
       if ($releaseNotes) { closeReleaseNotes(); return; }
       if (showShortcuts) { showShortcuts = false; return; }
+      if ($preview) { closePreview(); return; }
       showSettings = false;
       showSiteManager = false;
       return;
@@ -142,7 +145,7 @@
     if (ctrl && !e.shiftKey && !e.altKey && (k === 'o' || k === 'y')) {
       // [role="dialog"]: a panel's own window (e.g. "Envoyer les différences").
       const typing = e.target?.closest?.('input, textarea, select, [role="dialog"]');
-      const overlay = showShortcuts || showSettings || showSiteManager || $notification || $transferGuard || $syncPrompt || $releaseNotes || $queueDoneCountdown;
+      const overlay = showShortcuts || $preview || showSettings || showSiteManager || $notification || $transferGuard || $syncPrompt || $releaseNotes || $queueDoneCountdown;
       if (isConnected && !typing && !overlay) {
         e.preventDefault();
         if (k === 'o') toggleCompare();
@@ -378,6 +381,9 @@
     <SiteManager initialSiteId={siteManagerInitialId} onClose={() => showSiteManager = false} />
   {/if}
 
+  {#if $preview}
+    <PreviewModal />
+  {/if}
   {#if showShortcuts}
     <ShortcutsModal onClose={() => showShortcuts = false} />
   {/if}

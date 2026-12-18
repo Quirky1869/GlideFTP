@@ -375,6 +375,7 @@
     autoLockUnit: 'minutes',
     holdToDelete: false,
     holdToDeleteSeconds: 2,
+    previewSpaceMode: 'hold',
   };
 
   // SettingRow / HintButton (every row of the panel) use these
@@ -918,6 +919,12 @@
               </div>
             </SettingRow>
           {/if}
+          <SettingRow setting="previewSpaceMode" value={form.previewSpaceMode}>
+            <select class="date-select" bind:value={form.previewSpaceMode}>
+              <option value="hold">{$t('previewSpaceHold')}</option>
+              <option value="mixed">{$t('previewSpaceMixed')}</option>
+            </select>
+          </SettingRow>
         {:else}
           <SettingRow setting="startMaximized" value={form.startMaximized} toggle />
           <SettingRow label="windowSize" hint={false} changed={form.windowWidth !== DEFAULTS.windowWidth || form.windowHeight !== DEFAULTS.windowHeight} onReset={() => { resetSetting('windowWidth'); resetSetting('windowHeight'); }} sub disabled={form.startMaximized}>

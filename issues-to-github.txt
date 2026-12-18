@@ -1510,3 +1510,47 @@ notes on top of it), the ✕ at its top right or a click outside.
 Ctrl+O / Ctrl+Y do nothing while it is open.
 
 ---
+#166
+Title: [UX] Quick preview of a file with the Space key
+Labels: enhancement, file-browser
+Version fixed: v1.8.1
+Description:
+To look at an image, a PDF or a text file, it had to be opened in another
+application (and downloaded first for a remote one). A quick look from the
+panel itself was wanted, with the Space key: held (shown while the key is
+down) or, as a setting, a short press that keeps it open.
+
+Solution (closing comment):
+Changed in v1.8.1.
+
+app_preview.go: PreviewLocalFile(path) / PreviewRemoteFile(path, size) /
+CancelPreview(). Images (png, jpg, gif, webp, bmp, ico, svg, avif) up to
+20 MB are returned as data: URIs (WebKitGTK never loads media from the
+wails:// scheme); PDFs up to 20 MB (starting with %PDF) are returned as
+base64 and drawn by pdf.js (pdfjs-dist 4.10.38 legacy build, loaded only
+when a PDF is previewed: PdfView.svelte, pages one under the other, at most
+900 px wide, first 100 pages, isEvalSupported off); any other file is shown
+as text when it looks like one
+(UTF-8, BOM dropped, or Windows / Latin-1 accents; NUL bytes or many control
+characters = binary), its first megabyte at most ("start of the file only").
+A remote file is downloaded to a temporary folder (under the "open" temp
+root, wiped at startup / shutdown); a big one is cut after its first
+megabyte instead of downloading it all; closing the window cancels the
+download. Tests: app_preview_test.go (text detection, kinds).
+Frontend: stores/preview.js + PreviewModal.svelte (80% of the window, accent
+frame, name + size, ✕; image fitted on a checkerboard, text in monospace;
+"no preview for this type" / "image too large" with an "Open with the
+default application" button, also used when pdf.js can't read a PDF).
+Space on one selected file (list, tree, search results; not while typing in
+a field) opens it. Setting previewSpaceMode (Settings > Interface > Files,
+with "?"): "hold" (default) = shown while Space is held, closed on release;
+"mixed" = a short press keeps it open (Space / Escape close it), a press of
+400 ms or more closes it on release. Auto-repeats are ignored and a release
+followed by a repeat within 40 ms is not a release (stores/preview.js,
+window capture listeners while the preview is open; window blur = release).
+Escape / ✕ / click outside always close it; "Quick preview" in the
+right-click menu of a file opens it kept open (tooltip = its shortcut,
+"hold Space" or "Space" following the setting). Listed in the F1 shortcuts
+window.
+
+---

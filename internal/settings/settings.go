@@ -81,6 +81,9 @@ type Settings struct {
 	// without the dialog.
 	HoldToDelete        bool    `json:"holdToDelete"`
 	HoldToDeleteSeconds float64 `json:"holdToDeleteSeconds"`
+	// Quick preview with Space (v1.8.1 #166): "hold" = shown while Space is
+	// held (default), "mixed" = a short press keeps it open.
+	PreviewSpaceMode string `json:"previewSpaceMode"`
 }
 
 func Default() *Settings {
@@ -117,6 +120,7 @@ func Default() *Settings {
 		CompareBy:                      "size",
 		AutoLockUnit:                   "minutes",
 		HoldToDeleteSeconds:            2,
+		PreviewSpaceMode:               "hold",
 	}
 }
 
@@ -168,6 +172,9 @@ func Load() (*Settings, error) {
 		s.HoldToDeleteSeconds = Default().HoldToDeleteSeconds
 	}
 	s.HoldToDeleteSeconds = math.Round(s.HoldToDeleteSeconds*10) / 10
+	if s.PreviewSpaceMode != "hold" && s.PreviewSpaceMode != "mixed" {
+		s.PreviewSpaceMode = "hold"
+	}
 	if s.AccentGradientAngle < 0 || s.AccentGradientAngle > 360 {
 		s.AccentGradientAngle = Default().AccentGradientAngle
 	}
