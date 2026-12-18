@@ -85,6 +85,7 @@ cd frontend && npm install && npm run build
 
 > **Note:** `wails` must be on PATH - install with `go install github.com/wailsapp/wails/v2/cmd/wails@latest` then `export PATH="$PATH:$(go env GOPATH)/bin"`.
 > Windows builds use WebView2 (built into Windows 10/11) - do NOT add `-tags webkit2_41` for Windows.
+> **CI / Docker pin the Wails CLI to the same version** (`wails@v2.15.0` in `.github/workflows/release.yml` and `docker/Dockerfile.appimage`, never `@latest`: v2.17.3 requires Go 1.26 while CI uses Go 1.25 - the v1.8.1 release run failed on it, 2026-12-18). Bump go.mod, the CI, the Dockerfile (and GO_VERSION if needed) together.
 > `go.mod` pins `github.com/wailsapp/wails/v2 v2.15.0` (bumped from v2.12.0 during the v1.7.7 sound-notification work, to match the locally-installed `wails` CLI - `wails dev`/`build` auto-`go mod tidy` to the CLI's version). Confirmed building and running cleanly (full manual pass: connect UI, settings, transfers, the new sound feature) - GlideFTP only uses long-stable v2 APIs (`wails.Run`, `pkg/options`, `pkg/runtime` dialogs/events/window calls), none of which changed across this range.
 
 ### Icon files - two separate assets

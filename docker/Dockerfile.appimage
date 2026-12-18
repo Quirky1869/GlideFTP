@@ -29,8 +29,8 @@ RUN curl -sSL "https://go.dev/dl/go${GO_VERSION}.linux-amd64.tar.gz" | \
 ENV PATH="/usr/local/go/bin:/root/go/bin:${PATH}"
 ENV GOPATH="/root/go"
 
-# Wails CLI
-RUN go install github.com/wailsapp/wails/v2/cmd/wails@latest
+# Wails CLI - pinned to go.mod's version (wails@latest v2.17+ needs Go 1.26)
+RUN go install github.com/wailsapp/wails/v2/cmd/wails@v2.15.0
 
 # linuxdeploy + appimage plugin - run via APPIMAGE_EXTRACT_AND_RUN=1 (no FUSE needed)
 RUN wget -q -O /usr/local/bin/linuxdeploy \

@@ -67,8 +67,10 @@ jobs:
             imagemagick \
             p7zip-full
 
+      # Pinned to go.mod's version: wails@latest (v2.17+) needs Go 1.26 and
+      # broke the build of v1.8.1 (2026-12-18). Bump both together.
       - name: Install Wails CLI
-        run: go install github.com/wailsapp/wails/v2/cmd/wails@latest
+        run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.15.0
 
       # ── Native builds ────────────────────────────────────────────────────────
       - name: Build Linux binary
