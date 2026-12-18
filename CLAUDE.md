@@ -500,3 +500,12 @@ Se connecter directement à un partage Windows ou NAS (`\\serveur\partage`) comm
 
 **13. Monter de version Svelte 3 et Vite 3.**
 Ces versions vieillissent. Passer à Svelte 4 est presque transparent. Svelte 5 serait un gros chantier : c'est à garder pour une version majeure.
+- **Demande du user (2026-12-18) :** le jour où on passe Go, Svelte (v4), Vite et Wails (v3) en dernière version, mettre à jour **en même temps** tout ce qui fixe une version, sinon le CI casse (déjà arrivé avec `wails@latest` sur la release v1.8.1) :
+  - `go.mod` : directive `go` + `github.com/wailsapp/wails/v2` (Wails v3 = autre module, `wails3`, et `wails.json` remplacé par une config Taskfile : à revoir entièrement) ;
+  - `.github/workflows/release.yml` : `GO_VERSION`, `node-version`, l'installation du CLI Wails (`wails@v2.15.0`) ;
+  - `docker/Dockerfile.appimage` : `GO_VERSION`, Node (`setup_20.x`), CLI Wails (sert à l'AppImage Debian, au `.deb` et au `.rpm`) ;
+  - `make.sh` et `docker/build-appimage.sh` (commandes `wails build`, à adapter pour Wails v3) ;
+  - `frontend/package.json` + `package-lock.json` (svelte, vite, @sveltejs/vite-plugin-svelte ; pdfjs-dist épinglé 4.10.38 à revérifier) ;
+  - docs : README.md (2 lignes `go install ...wails@latest`), `memo/memo.txt`, et la section « Fresh machine setup » / notes go.mod de ce fichier ;
+  - **WebKit (Linux), à vérifier avec Wails v3 :** la v2 utilise WebKitGTK 4.1 (GTK3). Si la v3 est passée à GTK4, la bibliothèque devient WebKitGTK 6.0 (paquets `libwebkitgtk-6.0-4` Ubuntu/Debian, `webkitgtk6.0` Fedora, `webkitgtk-6.0` Arch) et il faut changer : le tableau des prérequis du README, `Depends` du `.deb` et `Requires` du `.rpm`, les paquets `-dev` de `docker/Dockerfile.appimage`, les bibliothèques embarquées dans les deux AppImages, le tag `-tags webkit2_41` (make.sh, CI, ce fichier), les 3 README d'archives de `create-archive.sh`. WebKitGTK 6.0 n'existe pas sur Ubuntu 22.04 (24.04 minimum) : la mention « 22.04+ » et le conteneur de build Ubuntu 22.04 changeraient aussi ;
+  - puis tout reconstruire en local (`./make.sh all <ver>`) et relancer le workflow à la main (workflow_dispatch) avant de pousser un tag.
