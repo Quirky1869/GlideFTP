@@ -1671,7 +1671,12 @@ slidingPill also follows the selected item without animation when the
 list is reordered - childList observed). The pill and the site rows sit
 in their own .site-items wrapper with overflow hidden: its bounce past the
 last site first overflowed the scrolling list, a scrollbar flashed and the
-window changed size slightly.
+window changed size slightly. Transfer queue: the active tab's underline
+is one .tab-line sliding to the clicked tab (horizontal stretch, red on
+the Journal tab, gradient in gradient mode); its right-click menu ("When
+the queue is finished") grows from the corner at the pointer with
+jellyZoom (option origin; 450 ms in / 300 ms out, origin kept after
+closing for the outro).
 slidingPill takes options (item, pill, active class) and is also
 used in the colour picker: "Solid / Gradient" tabs and "HEX / RGB"
 buttons (.seg-pill), and the selected point's accent frame (.chip-frame,

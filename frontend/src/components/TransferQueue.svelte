@@ -6,7 +6,7 @@
   import { connections, activeConnectionId } from '../stores/connection.js';
   import { cmdLog, clearCmdLog, isLogError, logText, logTime, LOG_MARK } from '../stores/cmdlog.js';
   import { tick } from 'svelte';
-  import { jellyRise } from '../utils/motion.js';
+  import { jellyRise, slidingPill } from '../utils/motion.js';
   import { notify } from '../stores/notify.js';
   import { settings, saveSettings } from '../stores/settings.js';
   import { queueDoneAction, queueDoneOnce } from '../stores/queueDone.js';
@@ -238,6 +238,10 @@
     requestAnimationFrame(() => { node.focus(); node.select?.(); });
   }
 
+  // Corner of the menu at the pointer: it grows from there (v1.8.2 #168).
+  // Kept after closing, the closing animation still needs it.
+  let qdOrigin = 'top left';
+  $: if (qdMenu) qdOrigin = `${qdMenu.up ? 'bottom' : 'top'} ${qdMenu.left ? 'right' : 'left'}`;
   $: badgeLabel = { quit: $t('qdBadgeQuit'), shutdown: $t('qdBadgeShutdown'), command: $t('qdBadgeCommand') }[$queueDoneAction];
 </script>
 
@@ -247,7 +251,10 @@
   <div class="queue-resize-handle" class:active={resizing} on:mousedown={startResize}></div>
   <div class="queue-header">
     <span class="queue-title">{$t('transferQueue')}</span>
-    <div class="tabs">
+    <!-- The active tab's underline slides to the clicked tab (slidingPill,
+         v1.8.2 #168), red when it arrives on the Journal tab. -->
+    <div class="tabs" use:slidingPill={{ item: '.tab', pill: '.tab-line' }}>
+      <span class="tab-line" class:log={activeTab === 'log'} aria-hidden="true"></span>
       {#each tabs as tab}
         <button
           class="tab"
@@ -377,6 +384,8 @@
   <div
     class="qd-menu"
     style="{qdMenu.left ? 'right' : 'left'}: {qdMenu.x}px; {qdMenu.up ? 'bottom' : 'top'}: {qdMenu.y}px"
+    in:jellyZoom={{ enabled: $animationsOn, duration: 450, origin: qdOrigin }}
+    out:jellyZoom={{ enabled: $animationsOn, duration: 300, origin: qdOrigin }}
     on:click|stopPropagation
     on:contextmenu|preventDefault
   >
@@ -505,8 +514,26 @@
 
 .tab.active {
   color: var(--accent);
-  border-bottom-color: var(--accent);
 }
+/* The underline of the active tab is the sliding .tab-line (classes set by
+   the slidingPill action, hence :global). */
+.tabs { position: relative; }
+.tab-line {
+  position: absolute;
+  box-sizing: border-box;
+  border-bottom: 2px solid var(--accent);
+  pointer-events: none;
+  transition: left 0.42s cubic-bezier(0.34, 1.2, 0.64, 1), width 0.42s cubic-bezier(0.34, 1.2, 0.64, 1), border-color 0.2s;
+}
+.tab-line.log { border-bottom-color: var(--danger); }
+.tab-line:global(.no-trans) { transition: none; }
+.tab-line:global(.flip-a) { animation: tab-line-a 0.42s ease-out; }
+.tab-line:global(.flip-b) { animation: tab-line-b 0.42s ease-out; }
+@keyframes tab-line-a { 0% { transform: scaleX(1); } 35% { transform: scaleX(1.25); } 70% { transform: scaleX(0.94); } 100% { transform: scaleX(1); } }
+@keyframes tab-line-b { 0% { transform: scaleX(1); } 35% { transform: scaleX(1.25); } 70% { transform: scaleX(0.94); } 100% { transform: scaleX(1); } }
+:global(html[data-no-anim]) .tab-line:global(.flip-a),
+:global(html[data-no-anim]) .tab-line:global(.flip-b),
+:global(html[data-no-anim]) .tab-line { transition: none; animation: none; }
 
 /* ── Command log tab (v1.8.2 #167): red, after a thin separator ── */
 .tab-sep {
@@ -526,7 +553,6 @@
 }
 .tab.log-tab.active {
   color: var(--danger);
-  border-bottom-color: var(--danger);
 }
 
 .log-filter {
@@ -781,7 +807,7 @@
 }
 /* text-fill-color is inherited: keep the count badge's number visible */
 :global(html[data-accent-gradient]) .tab.active .badge { -webkit-text-fill-color: white; }
-:global(html[data-accent-gradient]) .tab.active:not(.log-tab) { border-image: var(--accent-gradient) 1; }
+:global(html[data-accent-gradient]) .tab-line:not(.log) { border-image: var(--accent-gradient) 1; }
 
 /* ── After the queue: badge, menu, command prompt ─────────────────────── */
 .qd-badge {

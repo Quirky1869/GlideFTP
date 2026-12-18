@@ -43,7 +43,9 @@ export function jellyRise(node, { enabled = true, duration = 620, ratio = 0.04, 
 // swing in opposite ways before settling), and does it backwards when it
 // leaves (wobble, then shrinks back to a dot). No fade: it stays opaque.
 // For centred windows (Sites...).
-export function jellyZoom(node, { enabled = true, duration = 560 } = {}) {
+// Option origin: CSS transform-origin (default the centre); a menu opened
+// at the mouse grows from its corner at the pointer.
+export function jellyZoom(node, { enabled = true, duration = 560, origin = '' } = {}) {
   return {
     duration: enabled ? duration : 0,
     css: (t) => {
@@ -55,7 +57,7 @@ export function jellyZoom(node, { enabled = true, duration = 560 } = {}) {
       }
       const sx = Math.max(0.002, base + w);
       const sy = Math.max(0.002, base - w);
-      return `transform: scale(${sx}, ${sy});`;
+      return `transform: scale(${sx}, ${sy});${origin ? ` transform-origin: ${origin};` : ''}`;
     },
   };
 }
