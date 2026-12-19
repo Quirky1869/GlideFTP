@@ -1850,3 +1850,31 @@ Garuda + Hyprland with Dolphin (1 then 3 images); other file managers and
 Windows still to be tested.
 
 ---
+
+#173
+Title: [UX] Clearer keyboard shortcuts window (F1)
+Labels: enhancement, ui
+Version fixed: v1.8.2
+Description:
+The F1 window was a plain two-column list: long labels were cut in the
+middle of their explanation and mouse gestures looked like keys. A clearer
+layout was wanted, with a reminder that F1 opens it again, and every
+shortcut of the app had to be checked against it.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+ShortcutsModal.svelte redone: header "Keyboard shortcuts", then "Reopen
+with [F1]" and ✕; 3 columns of cards (Navigation / Panels / Application,
+Files, Mouse; 2 then 1 column on a narrow window), each card with its title
+in the accent colour and its number of entries; rows = label (+ an
+optional grey description line) and keycaps on the right; in the Mouse
+card the gestures are accent pills (Ctrl / Shift stay keycaps), the long
+ones under their label. utils/shortcuts.js: items get `desc`, groups `col`
+and `mouse`, items `stack`; the long labels were split into label +
+description (quick preview, hold Delete, paste, drop from the file
+manager, path bar). Checked against every key handled in the code: added
+Ctrl+Z (undo typing in a field) and "Drag onto a folder" = move it there
+(same panel), which were missing.
+
+---
