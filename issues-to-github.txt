@@ -1753,3 +1753,40 @@ popups too. Added to the
 F1 shortcuts window (utils/shortcuts.js, Application group, kTab token).
 
 ---
+
+#171
+Title: [UX] Glass theme
+Labels: enhancement, ui
+Version fixed: v1.8.2
+Description:
+Only a dark and a light theme existed. A "glass" look was wanted: see-through
+frosted surfaces over a coloured background, dark first (a light variant
+can come later).
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+Settings > Appearance > Theme has a third button "Glass" (drop icon,
+theme value "glass", data-theme="glass"; no Go change, the theme is a free
+string). style.css: [data-theme="glass"] block with translucent surfaces
+(--bg-primary / --bg-secondary / --bg-input / --bg-hover / --bg-button as
+rgba), white-alpha borders, slightly brighter texts and status colours;
+the body gets a coloured background built from the accent colours
+(--accent-glow / --accent-glow-2 radial spots, plus a blue and a pink one,
+on a very dark base, fixed). Popups, side panels (Settings, colour picker),
+menus, tooltips and dropdowns blur what is behind them
+(backdrop-filter: blur(22px) saturate(160%), list of their classes in
+style.css) and get a nearly opaque background-color (--bg-float, 98 %,
+!important because Svelte repeats a component's class hash and outweighed
+the global rule): the blur isn't applied in the WebKitGTK window, and with
+see-through floating surfaces the colour picker showed the Settings
+content under it, readable and mixed with its own. Checked in the real
+WebKitGTK 2.54 engine, not only in Chrome (where the blur hid the bug).
+The Settings panel and the Sites window are a bit more see-through than
+the other floating surfaces (86 %, user's choice). Two new theme variables: --bg-frame (background of the popups
+framed by the accent-gradient border trick, nearly opaque in glass, else
+the gradient would tint the whole box; = --bg-secondary in the other
+themes, the 21 uses switched to it) and --bg-opaque (the master password
+lock screen stays fully opaque, nothing of the app shows through).
+
+---

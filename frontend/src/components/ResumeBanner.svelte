@@ -63,7 +63,7 @@
   flex-wrap: wrap;
   flex-shrink: 0;
   padding: 10px 16px;
-  background: linear-gradient(var(--bg-secondary), var(--bg-secondary)) padding-box,
+  background: linear-gradient(var(--bg-frame), var(--bg-frame)) padding-box,
               var(--accent-gradient) border-box;
   border-top: 2px solid transparent;
   color: var(--text-primary);

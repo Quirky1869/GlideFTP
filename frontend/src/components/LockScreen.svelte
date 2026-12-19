@@ -151,10 +151,11 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  /* opaque: nothing of the app shows through */
+  /* opaque: nothing of the app shows through (--bg-opaque: the glass theme's
+     --bg-primary is see-through) */
   background:
     radial-gradient(ellipse at 50% 35%, var(--accent-subtle), transparent 60%),
-    var(--bg-primary);
+    var(--bg-opaque);
 }
 .lock-box {
   width: 380px;
@@ -167,7 +168,7 @@
   padding: 30px 30px 22px;
   border-radius: 12px;
   border: 2px solid transparent;
-  background: linear-gradient(var(--bg-secondary), var(--bg-secondary)) padding-box,
+  background: linear-gradient(var(--bg-frame), var(--bg-frame)) padding-box,
               var(--accent-gradient) border-box;
   box-shadow: 0 16px 48px rgba(0,0,0,0.45), 0 0 28px var(--accent-glow);
 }

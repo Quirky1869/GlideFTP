@@ -55,7 +55,7 @@
     z-index: 4800; /* above Settings, under the release notes (4900) and NotifyModal (5000) */
   }
   .sc-box {
-    background: linear-gradient(var(--bg-secondary), var(--bg-secondary)) padding-box,
+    background: linear-gradient(var(--bg-frame), var(--bg-frame)) padding-box,
                 var(--accent-gradient) border-box;
     border: 1px solid transparent;
     border-radius: 12px;

@@ -257,11 +257,11 @@
 /* ── Accent gradient mode (CLAUDE.md accent rules) ── */
 :global(html[data-accent-gradient]) .of-box {
   border-color: transparent;
-  background: linear-gradient(var(--bg-secondary), var(--bg-secondary)) padding-box, var(--accent-gradient) border-box;
+  background: linear-gradient(var(--bg-frame), var(--bg-frame)) padding-box, var(--accent-gradient) border-box;
   box-shadow: 0 16px 48px rgba(0, 0, 0, 0.5), -3px 0 0 4px var(--accent-subtle), 3px 0 0 4px var(--accent-subtle-2);
 }
 :global(html[data-accent-gradient]) .opening-box {
   border-color: transparent;
-  background: linear-gradient(var(--bg-secondary), var(--bg-secondary)) padding-box, var(--accent-gradient) border-box;
+  background: linear-gradient(var(--bg-frame), var(--bg-frame)) padding-box, var(--accent-gradient) border-box;
 }
 </style>

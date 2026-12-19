@@ -183,6 +183,7 @@ export default {
   theme: 'Thème',
   themeDark: 'Sombre',
   themeLight: 'Clair',
+  themeGlass: 'Verre',
   language: 'Langue',
   accentColor: 'Couleur',
   colorPickerTitle: 'Sélecteur de couleur',

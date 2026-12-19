@@ -93,7 +93,7 @@
     z-index: 4700; /* above Settings, under the shortcuts window (4800) */
   }
   .pv-box {
-    background: linear-gradient(var(--bg-secondary), var(--bg-secondary)) padding-box,
+    background: linear-gradient(var(--bg-frame), var(--bg-frame)) padding-box,
                 var(--accent-gradient) border-box;
     border: 1px solid transparent;
     border-radius: 12px;

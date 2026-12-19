@@ -98,7 +98,7 @@
 
 :global(html[data-accent-gradient]) .size-badge {
   border-color: transparent;
-  background: linear-gradient(var(--bg-secondary), var(--bg-secondary)) padding-box, var(--accent-gradient) border-box;
+  background: linear-gradient(var(--bg-frame), var(--bg-frame)) padding-box, var(--accent-gradient) border-box;
 }
 :global(html[data-accent-gradient]) .size-badge.glow {
   box-shadow: -10px 0 24px var(--accent-glow), 10px 0 24px var(--accent-glow-2), 0 8px 32px rgba(0,0,0,0.35);

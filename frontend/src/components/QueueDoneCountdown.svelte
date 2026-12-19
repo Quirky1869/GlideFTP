@@ -63,7 +63,7 @@
   z-index: 4950;
 }
 .qc-box {
-  background: linear-gradient(var(--bg-secondary), var(--bg-secondary)) padding-box,
+  background: linear-gradient(var(--bg-frame), var(--bg-frame)) padding-box,
               var(--accent-gradient) border-box;
   border: 2px solid transparent;
   border-radius: 12px;

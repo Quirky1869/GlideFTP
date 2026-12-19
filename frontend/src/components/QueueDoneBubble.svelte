@@ -51,7 +51,7 @@
   max-width: 360px;
   padding: 14px 14px 12px 16px;
   border-radius: 10px;
-  background: linear-gradient(var(--bg-secondary), var(--bg-secondary)) padding-box,
+  background: linear-gradient(var(--bg-frame), var(--bg-frame)) padding-box,
               var(--accent-gradient) border-box;
   border: 2px solid transparent;
   box-shadow: 0 10px 30px rgba(0,0,0,0.45), 0 0 14px var(--accent-glow), 0 0 14px var(--accent-glow-2);
