@@ -128,6 +128,8 @@ export function LocalListDir(arg1:string):Promise<Array<fs.FileEntry>>;
 
 export function LocalMkDir(arg1:string):Promise<void>;
 
+export function LocalPathsInfo(arg1:Array<string>):Promise<Array<fs.FileEntry>>;
+
 export function LocalRename(arg1:string,arg2:string):Promise<void>;
 
 export function LocalSearch(arg1:string,arg2:string,arg3:boolean):Promise<Array<fs.FileEntry>>;

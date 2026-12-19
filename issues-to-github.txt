@@ -1807,3 +1807,46 @@ themes, the 21 uses switched to it) and --bg-opaque (the master password
 lock screen stays fully opaque, nothing of the app shows through).
 
 ---
+
+#172
+Title: [UX] Drag files from the system file manager into GlideFTP
+Labels: enhancement, file-browser
+Version fixed: v1.8.2
+Description:
+Files could only be sent from GlideFTP's own local panel. Dragging files
+from the desktop or the system file manager (Windows Explorer, Nautilus,
+Dolphin, Thunar...) onto the server panel did nothing.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+main.go: Wails `DragAndDrop{EnableFileDrop: true}` (Linux: GTK text/uri-list
+from any file manager, X11 or Wayland; Windows: WebView2 gives the real
+paths of the dropped files). Drags between the two panels are plain HTML5
+drags without the "Files" type, Wails leaves them alone.
+stores/fileDrop.js: OnFileDrop (only on elements with
+`--wails-drop-target: drop`, set on each panel) + a window drop listener:
+a Wails drop is used only if a real drop from outside happened in the page
+within 1.5 s (either order) - "Files" type (Chrome / WebView2) or only
+"text/uri-list" (WebKitGTK 2.54 with Dolphin gives no "Files" type and an
+empty list, only Wails has the paths; found on the user's Hyprland), never
+a drag between the panels (our own application/glideftp type); when the
+page itself gives file:// URIs, they are used directly, because on Linux Wails keeps the paths of a file drag
+released elsewhere and would hand them to the next drop (a drag between the
+panels would then send those files).
+FileBrowser.svelte handleOsDrop: the panel under the pointer
+(elementFromPoint) takes it. Server panel = the files / folders are sent,
+into the folder row under the pointer (data-drop-dir, ".." included) or
+the shown folder, through dropTransfer / transferEntries, so the conflict
+dialog (Replace / Rename / Resume) works as for any transfer; folders are
+sent recursively. Local panel = it opens the dropped folder, or the folder
+of the dropped files with them selected. New binding LocalPathsInfo(paths)
+(localfs.StatPaths: name, folder or file, size, date). The panel / folder
+row highlight during the drag is the existing one. Panel drop handlers no
+longer stop the event for file drags (Windows needs it to reach the Wails
+listener). Listed in the F1 window. Checked with simulated drops (server
+panel, folder row, local panel, leftover drop ignored) and for real on
+Garuda + Hyprland with Dolphin (1 then 3 images); other file managers and
+Windows still to be tested.
+
+---

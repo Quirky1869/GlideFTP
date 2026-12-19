@@ -790,6 +790,12 @@ func (a *App) LocalListDir(path string) ([]localfs.FileEntry, error) {
 	return localfs.ListDir(path, a.appSettings.ShowHiddenFiles)
 }
 
+// LocalPathsInfo describes files dropped from the system file manager
+// (v1.8.2 #172): name, folder or file, size, date.
+func (a *App) LocalPathsInfo(paths []string) []localfs.FileEntry {
+	return localfs.StatPaths(paths)
+}
+
 func (a *App) LocalSearch(path, query string, recursive bool) ([]localfs.FileEntry, error) {
 	return localfs.Search(path, query, recursive, a.appSettings.ShowHiddenFiles)
 }

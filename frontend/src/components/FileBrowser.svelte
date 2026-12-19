@@ -4,7 +4,7 @@
   import { t, locale } from '../i18n/index.js';
   import { formatBytes } from '../stores/transfers.js';
   import { settings } from '../stores/settings.js';
-  import { QueueUpload, QueueDownload, QueueUploadResume, QueueDownloadResume, QueueUploadDir, QueueDownloadDir, LocalListDir, RemoteListDir, ExpandLocalPath, GetLocalPlaces, LocalCreateFile, RemoteCreateFile, DirSize, CancelDirSizes } from '../../wailsjs/go/main/App.js';
+  import { QueueUpload, QueueDownload, QueueUploadResume, QueueDownloadResume, QueueUploadDir, QueueDownloadDir, LocalListDir, RemoteListDir, ExpandLocalPath, GetLocalPlaces, LocalCreateFile, RemoteCreateFile, DirSize, CancelDirSizes, LocalPathsInfo } from '../../wailsjs/go/main/App.js';
   import { EventsOn } from '../../wailsjs/runtime/runtime.js';
   import { queueVisible } from '../stores/transfers.js';
   import { formatDateWith } from '../utils/dateFormat.js';
@@ -27,6 +27,7 @@
   import { compareEntries, alignEntries } from '../utils/compare.js';
   import { compareNames } from '../utils/sortNames.js';
   import { createFileTree } from '../utils/fileTree.js';
+  import { fileDrop, isOsFileDrop } from '../stores/fileDrop.js';
   import SendDiffModal from './SendDiffModal.svelte';
   import PlacesList from './PlacesList.svelte';
 
@@ -234,11 +235,17 @@
     if (!e.currentTarget.contains(e.relatedTarget)) rowDragOverPath = null;
   }
 
+  // Files dragged from the system file manager ("Files" or text/uri-list): their
+  // drop is handled by Wails (handleOsDrop below), the event must reach its
+  // window listener (Windows) - no stopPropagation for them.
+  const isOsFileDrag = (e) => isOsFileDrop(e.dataTransfer);
+
   async function handleDropOnFolder(e, destFolder) {
     e.preventDefault();
-    e.stopPropagation();
     rowDragOverPath = null;
     dragOver = false;
+    if (isOsFileDrag(e)) return;
+    e.stopPropagation();
     const raw = e.dataTransfer.getData('application/glideftp');
     if (!raw) return;
     try {
@@ -1305,6 +1312,38 @@
     transferEntries(dragged, { destDir: destFolder, upload: side === 'remote' }, destEntries);
   }
 
+  // ── Drop from the system file manager (v1.8.2 #172) ───────────────────────
+  // Server panel: the dropped files / folders are sent there (into the folder
+  // row under the pointer, else the shown folder), through transferEntries,
+  // so the conflict dialog works as for any transfer. Local panel: it goes to
+  // where they are (the folder itself, or their folder with them selected).
+  let lastOsDropTs = 0;
+  $: if ($fileDrop && $fileDrop.ts !== lastOsDropTs) { lastOsDropTs = $fileDrop.ts; handleOsDrop($fileDrop); }
+
+  async function handleOsDrop({ x, y, paths }) {
+    const el = document.elementFromPoint(x, y);
+    if (!el || !panelEl || !panelEl.contains(el)) return;
+    dragOver = false;
+    rowDragOverPath = null;
+    let dropped = [];
+    try { dropped = (await LocalPathsInfo(paths)) || []; } catch {}
+    if (!dropped.length) return;
+    if (side === 'remote') {
+      const destDir = el.closest('[data-drop-dir]')?.dataset.dropDir || path;
+      await dropTransfer(dropped, destDir);
+      return;
+    }
+    const first = dropped[0];
+    if (dropped.length === 1 && first.isDir) {
+      await navigate(first.path, { jump: true });
+      return;
+    }
+    if (!(await navigate(parentOf(first.path), { jump: true }))) return;
+    await tick();
+    const wanted = new Set(dropped.map(d => d.path));
+    selected = entries.filter(e => wanted.has(e.path));
+  }
+
   // ── Keyboard navigation ───────────────────────────────────────────────────
 
   let parentFocused = false;
@@ -1800,6 +1839,7 @@
   async function handleDrop(e) {
     e.preventDefault();
     dragOver = false;
+    if (isOsFileDrag(e)) return; // handled by handleOsDrop
     const raw = e.dataTransfer.getData('application/glideftp');
     if (!raw) return;
     try {
@@ -1815,7 +1855,7 @@
 <div
   class="browser"
   class:drag-over={dragOver}
-  style="--hold-ms: {holdMs}ms; --date-col-w: {colW.date ?? dateColWidth}px; --size-col-w: {colW.size ?? 80}px;{colW.name ? ` --name-col-w: ${colW.name}px;` : ''}"
+  style="--wails-drop-target: drop; --hold-ms: {holdMs}ms; --date-col-w: {colW.date ?? dateColWidth}px; --size-col-w: {colW.size ?? 80}px;{colW.name ? ` --name-col-w: ${colW.name}px;` : ''}"
   bind:this={panelEl}
   tabindex="-1"
   on:keydown={handlePanelKeydown}
@@ -2132,6 +2172,7 @@
         on:dragover={(e) => handleRowDragOver(e, '__parent__')}
         on:dragleave={handleRowDragLeave}
         on:drop={(e) => handleDropOnFolder(e, parentPath)}
+        data-drop-dir={parentPath}
       >
         <span class="col-name">
           <span class="file-icon">📁</span>
@@ -2175,6 +2216,7 @@
             on:dragover={entry.isDir ? (e) => handleRowDragOver(e, entry.path) : null}
             on:dragleave={entry.isDir ? handleRowDragLeave : null}
             on:drop={entry.isDir ? (e) => handleDropOnFolder(e, entry.path) : null}
+            data-drop-dir={entry.isDir ? entry.path : null}
           >
             <span class="col-name">
               <span class="file-icon">

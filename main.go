@@ -63,6 +63,14 @@ func main() {
 			UniqueId:               "com.quirky1869.glideftp",
 			OnSecondInstanceLaunch: app.onSecondInstanceLaunch,
 		},
+		// Files dropped from the system file manager (v1.8.2 #172): Wails
+		// gives their real paths (GTK text/uri-list on Linux, WebView2 on
+		// Windows); the frontend picks the panel under the pointer
+		// (stores/fileDrop.js). Drags between the two panels stay plain
+		// HTML5 drags (no "Files" type), untouched.
+		DragAndDrop: &options.DragAndDrop{
+			EnableFileDrop: true,
+		},
 		Bind: []interface{}{app},
 	})
 

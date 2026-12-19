@@ -242,6 +242,10 @@ export function LocalMkDir(arg1) {
   return window['go']['main']['App']['LocalMkDir'](arg1);
 }
 
+export function LocalPathsInfo(arg1) {
+  return window['go']['main']['App']['LocalPathsInfo'](arg1);
+}
+
 export function LocalRename(arg1, arg2) {
   return window['go']['main']['App']['LocalRename'](arg1, arg2);
 }

@@ -52,6 +52,7 @@ export const SHORTCUT_GROUPS = [
       { keys: [['kShift', 'kClick']], label: 'scShiftClick' },
       { keys: [['kDragEmpty']], label: 'scRubberBand' },
       { keys: [['kDragOther']], label: 'scDragTransfer' },
+      { keys: [['kDragFiles']], label: 'scDragFiles' },
       { keys: [['kClickPath']], label: 'scPathBar' },
       { keys: [['kRightClick']], label: 'scRightClick' },
     ],

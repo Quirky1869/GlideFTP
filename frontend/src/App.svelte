@@ -20,6 +20,7 @@
   } from './stores/connection.js';
   import { transfers, queueVisible, initTransfers, completedTransfer } from './stores/transfers.js';
   import { initCmdLog } from './stores/cmdlog.js';
+  import { initFileDrop } from './stores/fileDrop.js';
   import { trapFocus } from './utils/focusTrap.js';
   import ConnectionBar from './components/ConnectionBar.svelte';
   import FileBrowser from './components/FileBrowser.svelte';
@@ -94,6 +95,7 @@
     lastShowHidden = !!s?.showHiddenFiles;
     await initLocalDir(lastDefaultLocalDir);
     initCmdLog();
+    initFileDrop();
     await initTransfers();
     loadFavorites();
     initOpenFile();

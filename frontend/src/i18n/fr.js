@@ -455,6 +455,8 @@ export default {
   scShiftClick: 'Sélectionner une plage',
   scRubberBand: 'Sélectionner avec un rectangle',
   scDragTransfer: 'Transférer',
+  kDragFiles: 'Glisser depuis l\'explorateur',
+  scDragFiles: 'Envoyer sur le serveur (panneau local : ouvrir leur dossier)',
   scPathBar: 'Taper un chemin (flèches pour la liste)',
   scRightClick: 'Menu de l\'élément ou du dossier',
   interface: 'Interface',

@@ -60,6 +60,28 @@ type FileEntry struct {
 	Mode    string    `json:"mode"`
 }
 
+// StatPaths describes the given paths (files dropped from the system file
+// manager, v1.8.2 #172). Links are followed; a path that can't be read is
+// left out.
+func StatPaths(paths []string) []FileEntry {
+	result := []FileEntry{}
+	for _, p := range paths {
+		info, err := os.Stat(p)
+		if err != nil {
+			continue
+		}
+		result = append(result, FileEntry{
+			Name:    filepath.Base(p),
+			Path:    p,
+			IsDir:   info.IsDir(),
+			Size:    info.Size(),
+			ModTime: info.ModTime(),
+			Mode:    info.Mode().String(),
+		})
+	}
+	return result
+}
+
 func ListDir(dir string, showHidden bool) ([]FileEntry, error) {
 	entries, err := os.ReadDir(dir)
 	if err != nil {

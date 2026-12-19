@@ -455,6 +455,8 @@ export default {
   scShiftClick: 'Select a range',
   scRubberBand: 'Select with a rectangle',
   scDragTransfer: 'Transfer',
+  kDragFiles: 'Drag from the file manager',
+  scDragFiles: 'Send to the server (local panel: open their folder)',
   scPathBar: 'Type a path (arrows for the list)',
   scRightClick: 'Menu of the entry or of the folder',
   interface: 'Interface',
