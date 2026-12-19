@@ -138,3 +138,16 @@ export function slidingPill(node, { item = '.toggle-btn', pill: pillSel = '.togg
     destroy() { mo.disconnect(); ro.disconnect(); clearTimeout(movingTimer); },
   };
 }
+
+// Svelte transition: unrolls from its top edge down (clip-path, no layout
+// change), no bounce; rolls back up when it leaves. For dropdown lists
+// (Settings > Theme), user's choice: no jelly effect there.
+export function unroll(node, { enabled = true, duration = 260 } = {}) {
+  return {
+    duration: enabled ? duration : 0,
+    css: (t) => {
+      const e = 1 - Math.pow(1 - t, 3); // cubic ease-out
+      return `clip-path: inset(0 0 ${(1 - e) * 100}% 0 round 10px);`;
+    },
+  };
+}

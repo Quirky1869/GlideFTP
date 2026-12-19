@@ -1791,7 +1791,16 @@ on a pale base; the floating surfaces list in style.css serves both glass
 themes (html:is([data-theme="glass"], [data-theme="glass-light"])). The
 joke "flashbang" warning now shows for Light and Light glass, only when
 coming from a dark theme (Dark, Glass). Checked in the real WebKitGTK
-engine. Two new theme variables: --bg-frame (background of the popups
+engine. With 4 themes, the row of buttons became a compact list
+(ThemeSelect.svelte): a button with a small preview of the current theme,
+its name and a chevron, opening a list of the 4 themes with a preview
+(the glass ones drawn with the accent colours), the name, a short
+description and a check on the current one; keyboard (arrows, Enter,
+Escape closes the list only), closes on a click outside / scroll /
+resize, unrolls from the top down when it opens and rolls back up when it
+closes (transition `unroll`, clip-path, 260 / 200 ms, no jelly effect:
+user's choice for this list), fixed position (the Settings card clips
+overflow), in the glass floating surfaces list. Two new theme variables: --bg-frame (background of the popups
 framed by the accent-gradient border trick, nearly opaque in glass, else
 the gradient would tint the whole box; = --bg-secondary in the other
 themes, the 21 uses switched to it) and --bg-opaque (the master password
