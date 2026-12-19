@@ -453,7 +453,7 @@ The Wails WebView on Linux uses WebKit-GTK. These patterns are broken and **must
 
 ## Propositions d'amélioration retenues (2026-12-18)
 
-**Règle du user :** quand il demande d'afficher les prochaines releases / étapes / améliorations, afficher cette liste **telle quelle** (texte ci-dessous, sans reformuler). Retirer un point d'ici (et de la mémoire) seulement quand il est intégré au projet, ou sur demande explicite de suppression. Points refusés par le user, à ne plus proposer : synchronisation récursive (ex-4), filtre rapide dans le dossier courant (ex-6, Ctrl+F lui suffit), vérification CI à chaque push (ex-12, il teste lui-même en local), signature de l'exe Windows (ex-14, pas l'ambition pour l'instant), dossiers dans le gestionnaire de sites (ex-7), mode portable Windows (ex-Confort), notifications du système en fin de file (ex-8, retiré le 2026-12-19 : incertitude Windows sur un .exe non installé, pas jugé utile), support Samba / SMB (ex-15, retiré le 2026-12-19), somme de contrôle après transfert (ex-Confort, retirée le 2026-12-19). La section « Ma recommandation pour la suite » a été retirée à sa demande (2026-12-18), ne pas la recréer.
+**Règle du user :** quand il demande d'afficher les prochaines releases / étapes / améliorations, afficher cette liste **telle quelle** (texte ci-dessous, sans reformuler). Retirer un point d'ici (et de la mémoire) seulement quand il est intégré au projet, ou sur demande explicite de suppression. Points refusés par le user, à ne plus proposer : synchronisation récursive (ex-4), filtre rapide dans le dossier courant (ex-6, Ctrl+F lui suffit), vérification CI à chaque push (ex-12, il teste lui-même en local), signature de l'exe Windows (ex-14, pas l'ambition pour l'instant), dossiers dans le gestionnaire de sites (ex-7), mode portable Windows (ex-Confort), notifications du système en fin de file (ex-8, retiré le 2026-12-19 : incertitude Windows sur un .exe non installé, pas jugé utile), support Samba / SMB (ex-15, retiré le 2026-12-19), somme de contrôle après transfert (ex-Confort, retirée le 2026-12-19), ordre de la file d'attente / glisser un transfert en tête (ex-Confort, retiré le 2026-12-19). La section « Ma recommandation pour la suite » a été retirée à sa demande (2026-12-18), ne pas la recréer.
 
 ### 🔴 Sécurité : ce que je ferais en priorité
 
@@ -472,7 +472,6 @@ Le FTPS explicite existe déjà. En revanche, un NAS a presque toujours un certi
 ### 🟡 Confort
 
 - **Planifier une file d'attente** : la lancer à une heure donnée, par exemple la nuit.
-- **Ordre de la file d'attente** : glisser un transfert en tête de liste.
 
 ### 🔧 Technique et maintenance (invisible pour l'utilisateur)
 
@@ -512,6 +511,5 @@ Ces versions vieillissent. Passer à Svelte 4 est presque transparent. Svelte 5 
 | 1 | **1. Identité des serveurs SFTP** | Moyen | Fichier des empreintes connues, fenêtre « Nouveau serveur » / « L'identité a changé ! » qui met la connexion en pause le temps de la réponse. Le délicat : cette attente entre Go et l'interface. |
 | 2 | **2. Certificats FTPS** | Moyen (plus rapide après le 1) | D'abord vérifier le comportement actuel (probablement refus des auto-signés), puis même principe et même fenêtre que le 1, sur le certificat. |
 | 3 | **Planifier une file d'attente** | Moyen | Choix date/heure, état « programmé », un minuteur qui lance la file ; décider quoi faire si GlideFTP est fermé à l'heure prévue. |
-| 4 | **Ordre de la file d'attente** | Moyen (plus dur qu'il n'y paraît) | Aujourd'hui chaque transfert en attente attend sa place en parallèle, sans ordre garanti : pour glisser un transfert en tête, il faut revoir la distribution des transferts côté Go. |
-| 5 | **11. Tests automatiques** | Continu | Tests Go faciles à ajouter petit à petit ; côté frontend, installer un outil de test compatible Vite 3. À faire par morceaux. |
-| 6 | **13. Mises à jour de version** | Le plus gros | Svelte 4 assez léger, mais Wails v3 touche tout (structure, compilation, CI, Docker, peut-être WebKitGTK 6.0). Sur la branche `dev`. |
+| 4 | **11. Tests automatiques** | Continu | Tests Go faciles à ajouter petit à petit ; côté frontend, installer un outil de test compatible Vite 3. À faire par morceaux. |
+| 5 | **13. Mises à jour de version** | Le plus gros | Svelte 4 assez léger, mais Wails v3 touche tout (structure, compilation, CI, Docker, peut-être WebKitGTK 6.0). Sur la branche `dev`. |
