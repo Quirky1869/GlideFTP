@@ -120,8 +120,52 @@
      opaque - the blur behind them isn't applied by every WebKitGTK, and
      the content under them must never be readable through */
   --bg-float:       rgba(20, 20, 34, 0.98);
+  /* Settings panel + Sites window: a bit more see-through (user's choice) */
+  --bg-float-soft:  rgba(20, 20, 34, 0.86);
 
   color-scheme: dark;
+}
+
+/* ── Glass theme, light (v1.8.2 #171) ────────────────────────────────────
+   Same structure as the dark glass: frosted white surfaces over a pale
+   coloured background (html below); floating surfaces in the shared list
+   at the end of this file. */
+[data-theme="glass-light"] {
+  --bg-primary:      rgba(255, 255, 255, 0.42);
+  --bg-secondary:    rgba(255, 255, 255, 0.58);
+  --bg-input:        rgba(255, 255, 255, 0.62);
+  --bg-hover:        rgba(40, 40, 90, 0.07);
+  --bg-button:       rgba(255, 255, 255, 0.60);
+  --bg-button-hover: rgba(255, 255, 255, 0.85);
+
+  --text-primary:   #16162A;
+  --text-secondary: #3F3F5E;
+  --text-muted:     #70708E;
+
+  --border:         rgba(40, 40, 90, 0.14);
+  --border-subtle:  rgba(40, 40, 90, 0.07);
+
+  --accent:         #4472F0;
+  --accent-hover:   #2F5ADA;
+  --accent-subtle:  #E0E8FF;
+
+  --danger:         #D33A3A;
+  --danger-hover:   #B82A2A;
+  --success:        #2E9E50;
+
+  --cmp-only:       #C99B08;
+  --cmp-only-bg:    rgba(240, 200, 40, 0.28);
+  --cmp-newer:      #2A9449;
+  --cmp-newer-bg:   rgba(60, 180, 90, 0.22);
+  --cmp-size:       #CC3229;
+  --cmp-size-bg:    rgba(220, 60, 50, 0.18);
+
+  --bg-frame:       rgba(250, 250, 255, 0.98);
+  --bg-opaque:      #F1F1F8;
+  --bg-float:       rgba(250, 250, 255, 0.98);
+  --bg-float-soft:  rgba(250, 250, 255, 0.86);
+
+  color-scheme: light;
 }
 
 /* Accent gradient vars - overwritten by applyAccentColor() (stores/settings.js)
@@ -167,36 +211,36 @@ html[data-theme="glass"] body {
   background-attachment: fixed;
 }
 
-/* Glass theme: frosted surfaces - what floats above the panels blurs what
+/* Glass themes (dark and light): frosted surfaces - what floats above the panels blurs what
    is behind it, with a thin light edge on top like a pane of glass. */
-html[data-theme="glass"] .modal,
-html[data-theme="glass"] .settings-panel,
-html[data-theme="glass"] .cp-panel,
-html[data-theme="glass"] .qd-menu,
-html[data-theme="glass"] .context-menu,
-html[data-theme="glass"] .paste-ctx-menu,
-html[data-theme="glass"] .path-autocomplete,
-html[data-theme="glass"] .places,
-html[data-theme="glass"] .hint-tip,
-html[data-theme="glass"] .date-tip,
-html[data-theme="glass"] .quick-dialog,
-html[data-theme="glass"] .confirm-box,
-html[data-theme="glass"] .dc-box,
-html[data-theme="glass"] .flash-box,
-html[data-theme="glass"] .mp-box,
-html[data-theme="glass"] .notes-box,
-html[data-theme="glass"] .notify-box,
-html[data-theme="glass"] .of-box,
-html[data-theme="glass"] .pv-box,
-html[data-theme="glass"] .pwd-box,
-html[data-theme="glass"] .qc-box,
-html[data-theme="glass"] .qd-box,
-html[data-theme="glass"] .sc-box,
-html[data-theme="glass"] .sd-box,
-html[data-theme="glass"] .si-box,
-html[data-theme="glass"] .sm-box,
-html[data-theme="glass"] .tg-box,
-html[data-theme="glass"] .trim-box {
+html:is([data-theme="glass"], [data-theme="glass-light"]) .modal,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .settings-panel,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .cp-panel,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .qd-menu,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .context-menu,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .paste-ctx-menu,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .path-autocomplete,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .places,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .hint-tip,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .date-tip,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .quick-dialog,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .confirm-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .dc-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .flash-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .mp-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .notes-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .notify-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .of-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .pv-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .pwd-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .qc-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .qd-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .sc-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .sd-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .si-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .sm-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .tg-box,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .trim-box {
   /* background-color only: the accent-gradient framed boxes keep their
      image layers on top of it. !important: Svelte repeats a component's
      class hash (.cp-panel.svelte-x.svelte-x.svelte-x), which outweighs this
@@ -209,9 +253,20 @@ html[data-theme="glass"] .trim-box {
 /* Settings panel and Sites window: a bit more see-through than the other
    floating surfaces (user's request); what is behind stays hard to read at
    86 %. */
-html[data-theme="glass"] .settings-panel,
-html[data-theme="glass"] .modal {
-  background-color: rgba(20, 20, 34, 0.86) !important;
+html:is([data-theme="glass"], [data-theme="glass-light"]) .settings-panel,
+html:is([data-theme="glass"], [data-theme="glass-light"]) .modal {
+  background-color: var(--bg-float-soft) !important;
+}
+
+/* Light glass: the same coloured spots, softer, on a pale base. */
+html[data-theme="glass-light"] body {
+  background:
+    radial-gradient(circle at 12% 15%, var(--accent-glow), transparent 45%),
+    radial-gradient(circle at 88% 85%, var(--accent-glow-2), transparent 50%),
+    radial-gradient(circle at 80% 8%, rgba(60, 160, 255, 0.28), transparent 40%),
+    radial-gradient(circle at 25% 90%, rgba(255, 110, 170, 0.20), transparent 42%),
+    linear-gradient(160deg, #F6F5FC, #E6E5F2);
+  background-attachment: fixed;
 }
 
 ::-webkit-scrollbar { width: 6px; height: 6px; }

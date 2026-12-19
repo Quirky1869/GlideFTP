@@ -1755,7 +1755,7 @@ F1 shortcuts window (utils/shortcuts.js, Application group, kTab token).
 ---
 
 #171
-Title: [UX] Glass theme
+Title: [UX] Glass themes (dark and light)
 Labels: enhancement, ui
 Version fixed: v1.8.2
 Description:
@@ -1766,7 +1766,7 @@ can come later).
 Solution (closing comment):
 Changed in v1.8.2.
 
-Settings > Appearance > Theme has a third button "Glass" (drop icon,
+Settings > Appearance > Theme has a third button "Night glass" (drop icon,
 theme value "glass", data-theme="glass"; no Go change, the theme is a free
 string). style.css: [data-theme="glass"] block with translucent surfaces
 (--bg-primary / --bg-secondary / --bg-input / --bg-hover / --bg-button as
@@ -1783,7 +1783,15 @@ see-through floating surfaces the colour picker showed the Settings
 content under it, readable and mixed with its own. Checked in the real
 WebKitGTK 2.54 engine, not only in Chrome (where the blur hid the bug).
 The Settings panel and the Sites window are a bit more see-through than
-the other floating surfaces (86 %, user's choice). Two new theme variables: --bg-frame (background of the popups
+the other floating surfaces (86 %, --bg-float-soft, user's choice).
+Then a light variant (data-theme="glass-light", 4th button). Shown names:
+"Night glass" / "Day glass" (FR « Verre nuit » / « Verre jour »), so the
+dark one is not just "Glass": frosted white surfaces, dark text, the same accent-coloured spots
+on a pale base; the floating surfaces list in style.css serves both glass
+themes (html:is([data-theme="glass"], [data-theme="glass-light"])). The
+joke "flashbang" warning now shows for Light and Light glass, only when
+coming from a dark theme (Dark, Glass). Checked in the real WebKitGTK
+engine. Two new theme variables: --bg-frame (background of the popups
 framed by the accent-gradient border trick, nearly opaque in glass, else
 the gradient would tint the whole box; = --bg-secondary in the other
 themes, the 21 uses switched to it) and --bg-opaque (the master password
