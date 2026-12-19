@@ -30,6 +30,10 @@ export function CancelPreview() {
   return window['go']['main']['App']['CancelPreview']();
 }
 
+export function CancelQueueSchedule() {
+  return window['go']['main']['App']['CancelQueueSchedule']();
+}
+
 export function CancelSearch() {
   return window['go']['main']['App']['CancelSearch']();
 }
@@ -180,6 +184,10 @@ export function GetLocalPlaces() {
 
 export function GetLocalRoots() {
   return window['go']['main']['App']['GetLocalRoots']();
+}
+
+export function GetQueueSchedule() {
+  return window['go']['main']['App']['GetQueueSchedule']();
 }
 
 export function GetReleaseNotes(arg1) {
@@ -378,6 +386,10 @@ export function SaveSettings(arg1) {
   return window['go']['main']['App']['SaveSettings'](arg1);
 }
 
+export function ScheduleQueue(arg1) {
+  return window['go']['main']['App']['ScheduleQueue'](arg1);
+}
+
 export function SetFavorites(arg1, arg2) {
   return window['go']['main']['App']['SetFavorites'](arg1, arg2);
 }
@@ -388,6 +400,10 @@ export function SetOpenedFileAutoUpload(arg1, arg2) {
 
 export function ShutdownComputer() {
   return window['go']['main']['App']['ShutdownComputer']();
+}
+
+export function StartScheduledQueue() {
+  return window['go']['main']['App']['StartScheduledQueue']();
 }
 
 export function StopConnectionTransfers(arg1, arg2) {

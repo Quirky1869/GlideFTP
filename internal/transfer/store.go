@@ -15,6 +15,12 @@ import (
 
 const storeFlushInterval = 2 * time.Second
 
+// storeFile is the content of queue.json.
+type storeFile struct {
+	Jobs      []*Job     `json:"jobs"`
+	HoldUntil *time.Time `json:"holdUntil,omitempty"`
+}
+
 // EnableStore loads the jobs saved at path, then keeps the file up to date
 // (every storeFlushInterval while something changed, and on Save).
 func (q *Queue) EnableStore(path string) {
@@ -46,12 +52,20 @@ func (q *Queue) load(path string) {
 	if err != nil {
 		return
 	}
+	// queue.json = {"jobs": [...], "holdUntil": ...} since v1.8.2 #174
+	// (scheduled start); a plain array before.
 	var saved []*Job
-	if json.Unmarshal(data, &saved) != nil {
+	var file storeFile
+	if json.Unmarshal(data, &file) == nil && file.Jobs != nil {
+		saved = file.Jobs
+	} else if json.Unmarshal(data, &saved) != nil {
 		return
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
+	if file.HoldUntil != nil && !file.HoldUntil.IsZero() {
+		q.holdUntil = *file.HoldUntil
+	}
 	for _, job := range saved {
 		if job == nil || job.ID == "" {
 			continue
@@ -100,10 +114,18 @@ func (q *Queue) Save() error {
 		}
 		saved = append(saved, j)
 	}
+	file := struct {
+		Jobs      []Job      `json:"jobs"`
+		HoldUntil *time.Time `json:"holdUntil,omitempty"`
+	}{Jobs: saved}
+	if !q.holdUntil.IsZero() {
+		h := q.holdUntil
+		file.HoldUntil = &h
+	}
 	q.dirty = false
 	q.mu.Unlock()
 
-	data, err := json.Marshal(saved)
+	data, err := json.Marshal(file)
 	if err != nil {
 		return err
 	}

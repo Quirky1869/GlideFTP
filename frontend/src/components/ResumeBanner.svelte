@@ -6,6 +6,7 @@
   import { transfers, resumePausedTransfers, accountKey, queueVisible, resumeBannerDismissed } from '../stores/transfers.js';
   import { connections } from '../stores/connection.js';
   import { notify } from '../stores/notify.js';
+  import { queueSchedule } from '../stores/schedule.js';
 
   let busy = false;
 
@@ -21,7 +22,8 @@
 
   // "Later" hides it for that connection until a paused transfer is resumed
   // by hand (TransferQueue clears resumeBannerDismissed).
-  $: offer = findOffer($connections, $transfers, $resumeBannerDismissed);
+  // Scheduled queue (v1.8.2 #174): the paused transfers wait for their time.
+  $: offer = $queueSchedule ? null : findOffer($connections, $transfers, $resumeBannerDismissed);
 
   async function resume() {
     if (!offer || busy) return;

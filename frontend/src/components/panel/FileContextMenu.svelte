@@ -107,6 +107,11 @@
       {/if}
       <span class="ctx-label">{$t('transfer')}</span>
     </button>
+    <!-- Scheduled start (v1.8.2 #174): the whole queue, these files included -->
+    <button on:click={act.transferLater}>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 15"/></svg>
+      {$t('schedTransferLater')}
+    </button>
     {#if compare && !fromSearch}
       <button on:click={act.sendDiff} disabled={!diffCount} title={diffCount ? null : $t('sendDiffNoneHint')}>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="7" height="16" rx="1"/><rect x="14" y="4" width="7" height="16" rx="1"/>{#if side === 'local'}<polyline points="9 9 12 12 9 15"/>{:else}<polyline points="15 9 12 12 15 15"/>{/if}</svg>

@@ -107,6 +107,9 @@ type Queue struct {
 	storePath string
 	dirty     bool
 	saveMu    sync.Mutex // one Save at a time (flusher vs shutdown)
+	// holdUntil: the queue is scheduled to start then (v1.8.2 #174). While
+	// set, every job is kept paused, new ones included; zero = no schedule.
+	holdUntil time.Time
 }
 
 func NewQueue(workers int, emitter EventEmitter) *Queue {
@@ -176,13 +179,124 @@ func (q *Queue) add(dir Direction, localPath, remotePath string, t Target, resum
 		q.mu.Unlock()
 		return nil
 	}
+	held := !q.holdUntil.IsZero()
+	if held {
+		// Scheduled queue: it waits for the start time like the others.
+		job.Status = StatusPaused
+	}
 	q.jobs = append(q.jobs, job)
 	q.dirty = true
 	q.mu.Unlock()
 
 	q.emitter("transfer:added", job)
-	go q.run(job)
+	if !held {
+		go q.run(job)
+	}
 	return job
+}
+
+// ── Scheduled start (v1.8.2 #174) ────────────────────────────────────────────
+// The whole queue starts at one time: Schedule pauses every pending and
+// running job (a running one keeps what it wrote and resumes from there),
+// jobs added meanwhile are paused too, and ReleaseSchedule restarts them.
+
+// Schedule holds the queue until at. One "queue:schedule" event (Unix ms).
+func (q *Queue) Schedule(at time.Time) {
+	q.mu.Lock()
+	q.holdUntil = at
+	q.dirty = true
+	q.mu.Unlock()
+	q.stop(func(*Job) bool { return true }, StatusPaused)
+	q.emitter("queue:schedule", at.UnixMilli())
+}
+
+// ScheduledAt is the scheduled start time, zero when there is none.
+func (q *Queue) ScheduledAt() time.Time {
+	q.mu.Lock()
+	defer q.mu.Unlock()
+	return q.holdUntil
+}
+
+// CancelSchedule drops the schedule; the jobs stay paused (resumed by hand
+// or by the "Resume" bar).
+func (q *Queue) CancelSchedule() {
+	q.mu.Lock()
+	q.holdUntil = time.Time{}
+	q.dirty = true
+	q.mu.Unlock()
+	q.emitter("queue:schedule", int64(0))
+}
+
+// ReleaseSchedule drops the schedule and restarts every paused job on an
+// open connection to its server account (targetFor). Returns the accounts
+// with paused jobs and no open connection: the frontend reconnects to them
+// if it can, else they wait for the "Resume" bar.
+func (q *Queue) ReleaseSchedule(targetFor func(Job) (Target, bool)) []string {
+	q.mu.Lock()
+	q.holdUntil = time.Time{}
+	q.dirty = true
+	var paused []*Job
+	var snaps []Job
+	for _, job := range q.jobs {
+		if job.Status == StatusPaused {
+			paused = append(paused, job)
+			snaps = append(snaps, *job)
+		}
+	}
+	q.mu.Unlock()
+	q.emitter("queue:schedule", int64(0))
+
+	type group struct {
+		t    Target
+		jobs []*Job
+	}
+	groups := map[string]*group{}
+	missing := []string{}
+	seenMissing := map[string]bool{}
+	for i, job := range paused {
+		t, ok := targetFor(snaps[i])
+		if !ok {
+			if snaps[i].Account != "" && !seenMissing[snaps[i].Account] {
+				seenMissing[snaps[i].Account] = true
+				missing = append(missing, snaps[i].Account)
+			}
+			continue
+		}
+		g := groups[t.ConnID]
+		if g == nil {
+			g = &group{t: t}
+			groups[t.ConnID] = g
+		}
+		g.jobs = append(g.jobs, job)
+	}
+
+	for _, g := range groups {
+		var started []*Job
+		q.mu.Lock()
+		for _, job := range g.jobs {
+			if job.Status != StatusPaused { // changed meanwhile (cancelled...)
+				continue
+			}
+			job.Status = StatusPending
+			job.ConnID = g.t.ConnID
+			job.RemoteHost = g.t.Host
+			job.Error = ""
+			started = append(started, job)
+		}
+		q.mu.Unlock()
+		if len(started) == 0 {
+			continue
+		}
+		ids := make([]string, len(started))
+		for i, job := range started {
+			ids[i] = job.ID
+		}
+		q.emitter("transfer:requeued", map[string]interface{}{"ids": ids, "connId": g.t.ConnID, "remoteHost": g.t.Host})
+		for _, job := range started {
+			go q.run(job)
+		}
+	}
+	return missing
 }
 
 func (q *Queue) SetWorkers(n int) {

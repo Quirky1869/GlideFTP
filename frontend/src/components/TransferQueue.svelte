@@ -7,6 +7,10 @@
   import { cmdLog, clearCmdLog, isLogError, logText, logTime, LOG_MARK } from '../stores/cmdlog.js';
   import { tick } from 'svelte';
   import { jellyRise, slidingPill } from '../utils/motion.js';
+  import { queueSchedule, schedulePanel, openSchedulePanel } from '../stores/schedule.js';
+  import { formatScheduleTime } from '../utils/scheduleTime.js';
+  import { locale } from '../i18n/index.js';
+  import SchedulePanel from './SchedulePanel.svelte';
   import { notify } from '../stores/notify.js';
   import { settings, saveSettings } from '../stores/settings.js';
   import { queueDoneAction, queueDoneOnce } from '../stores/queueDone.js';
@@ -242,6 +246,22 @@
   // Kept after closing, the closing animation still needs it.
   let qdOrigin = 'top left';
   $: if (qdMenu) qdOrigin = `${qdMenu.up ? 'bottom' : 'top'} ${qdMenu.left ? 'right' : 'left'}`;
+  // ── Scheduled start (v1.8.2 #174) ─────────────────────────────────────────
+  // The ⏰ button opens the panel above it; it shows the time once scheduled.
+  let schedBtn;
+  let schedAnchor = { right: 16, bottom: 60 };
+  $: if ($schedulePanel && schedBtn) {
+    const r = schedBtn.getBoundingClientRect();
+    schedAnchor = { right: Math.max(8, window.innerWidth - r.right), bottom: window.innerHeight - r.top + 6 };
+  }
+  function closeSchedulePanel() { schedulePanel.set(null); }
+  function scheduleCommand() {
+    cmdPrompt = { value: $settings?.queueDoneCommand || '' };
+  }
+  $: schedLabel = $queueSchedule ? formatScheduleTime($queueSchedule, $t, $locale) : '';
+  // While the queue is scheduled every paused transfer waits for it
+  $: held = (job) => $queueSchedule && job.status === 'paused';
+
   $: badgeLabel = { quit: $t('qdBadgeQuit'), shutdown: $t('qdBadgeShutdown'), command: $t('qdBadgeCommand') }[$queueDoneAction];
 </script>
 
@@ -271,6 +291,18 @@
       </button>
     </div>
     <div class="queue-actions">
+      <button
+        type="button"
+        class="sched-btn"
+        class:on={$queueSchedule}
+        bind:this={schedBtn}
+        on:click={() => ($schedulePanel ? closeSchedulePanel() : openSchedulePanel())}
+        title={$queueSchedule ? $t('schedBtnHintOn') : $t('schedBtnHint')}
+        aria-label={$t('schedBtnHint')}
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 15"/><line x1="5" y1="3" x2="2" y2="6"/><line x1="19" y1="3" x2="22" y2="6"/></svg>
+        {#if $queueSchedule}<span>{schedLabel}</span>{/if}
+      </button>
       {#if badgeLabel}
         <span class="qd-badge" class:danger={$queueDoneAction === 'shutdown'} title={$queueDoneAction === 'command' ? $settings?.queueDoneCommand : null}>
           {#if $queueDoneAction === 'shutdown'}
@@ -339,7 +371,14 @@
             <span class="job-direction">{job.direction === 'upload' ? '↑' : '↓'}</span>
             <span class="job-name" title="{job.localPath}">{job.name}</span>
             <span class="job-size">{formatBytes(job.size)}</span>
-            <span class="job-status {statusClass(job)}">{job.status}</span>
+            {#if held(job)}
+              <span class="job-status held">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 15"/><line x1="5" y1="3" x2="2" y2="6"/><line x1="19" y1="3" x2="22" y2="6"/></svg>
+                {$t('schedHeld')}
+              </span>
+            {:else}
+              <span class="job-status {statusClass(job)}">{job.status}</span>
+            {/if}
           </div>
           <div class="job-route">{dirLabel(job)}{#if activeTab === 'done' && avgSpeed(job)}<span class="avg-speed">• {avgSpeed(job)} {$t('avgSuffix')}</span>{/if}</div>
           {#if job.status === 'running' || ((job.status === 'paused' || job.status === 'failed') && job.bytesDone > 0)}
@@ -361,7 +400,7 @@
             {#if job.status === 'paused' || job.status === 'failed'}
               {@const runnable = canRun(job, openAccounts)}
               {@const notHere = runnable ? '' : $t('transferNotConnected').replace('{host}', job.remoteHost || '?')}
-              {#if job.status === 'paused' || job.bytesDone > 0}
+              {#if !held(job) && (job.status === 'paused' || job.bytesDone > 0)}
                 <button class="small-btn primary" disabled={!runnable} title={notHere || $t('resumeTransferHint')} on:click={() => runAgain(job, true)}>{$t('resumeTransfer')}</button>
               {/if}
               {#if job.status === 'failed'}
@@ -405,6 +444,15 @@
       </span>
     </button>
     <hr class="qd-sep" />
+    <!-- Scheduled start (v1.8.2 #174): same panel as the ⏰ button -->
+    <button class="qd-item" on:click={() => { closeQdMenu(); openSchedulePanel(); }}>
+      <span class="qd-clock" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 15"/></svg></span>
+      <span class="qd-text">
+        {$t('schedMenuItem')}
+        {#if $queueSchedule}<small>{$t('schedCurrent').replace('{when}', schedLabel)}</small>{/if}
+      </span>
+    </button>
+    <hr class="qd-sep" />
     {#each actions as a (a.key)}
       <button class="qd-item" class:danger={a.key === 'shutdown'} on:click={() => chooseAction(a.key)}>
         <span class="qd-radio" class:on={$queueDoneAction === a.key}></span>
@@ -417,6 +465,10 @@
       </button>
     {/each}
   </div>
+{/if}
+
+{#if $schedulePanel}
+  <SchedulePanel anchor={schedAnchor} then={$schedulePanel.then} onClose={closeSchedulePanel} onCommand={scheduleCommand} />
 {/if}
 
 {#if cmdPrompt}
@@ -922,6 +974,40 @@
   background: radial-gradient(var(--accent) 0 3px, transparent 3.5px);
 }
 .qd-sep { border: none; border-top: 1px solid var(--border); margin: 4px 0; }
+.qd-clock { display: flex; width: 14px; height: 14px; color: var(--accent); flex-shrink: 0; margin-top: 1px; }
+.qd-clock svg { width: 14px; height: 14px; }
+
+/* ── Scheduled start (v1.8.2 #174) ── */
+.sched-btn {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 6px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  color: var(--text-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+}
+.sched-btn svg { width: 15px; height: 15px; }
+.sched-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
+.sched-btn.on {
+  color: var(--text-primary);
+  background: var(--accent-subtle-bg);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.sched-btn.on svg { color: var(--accent); }
+.job-status.held {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  white-space: nowrap;
+}
+.job-status.held svg { width: 13px; height: 13px; flex-shrink: 0; }
 
 .qd-overlay {
   position: fixed;

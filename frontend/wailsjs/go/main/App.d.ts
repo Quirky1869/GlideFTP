@@ -22,6 +22,8 @@ export function CancelOpenRemoteFile():Promise<void>;
 
 export function CancelPreview():Promise<void>;
 
+export function CancelQueueSchedule():Promise<void>;
+
 export function CancelSearch():Promise<void>;
 
 export function CancelTransfer(arg1:string):Promise<void>;
@@ -97,6 +99,8 @@ export function GetLocalParent(arg1:string):Promise<string>;
 export function GetLocalPlaces():Promise<Array<fs.Place>>;
 
 export function GetLocalRoots():Promise<Array<fs.FileEntry>>;
+
+export function GetQueueSchedule():Promise<number>;
 
 export function GetReleaseNotes(arg1:string):Promise<string>;
 
@@ -196,11 +200,15 @@ export function RunQueueDoneCommand(arg1:string,arg2:number,arg3:number):Promise
 
 export function SaveSettings(arg1:settings.Settings):Promise<void>;
 
+export function ScheduleQueue(arg1:number):Promise<void>;
+
 export function SetFavorites(arg1:string,arg2:Array<favorites.Favorite>):Promise<void>;
 
 export function SetOpenedFileAutoUpload(arg1:string,arg2:boolean):Promise<void>;
 
 export function ShutdownComputer():Promise<void>;
+
+export function StartScheduledQueue():Promise<Array<string>>;
 
 export function StopConnectionTransfers(arg1:Array<string>,arg2:boolean):Promise<void>;
 

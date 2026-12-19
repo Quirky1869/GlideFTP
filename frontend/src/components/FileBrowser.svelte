@@ -28,6 +28,7 @@
   import { compareNames } from '../utils/sortNames.js';
   import { createFileTree } from '../utils/fileTree.js';
   import { fileDrop, isOsFileDrop } from '../stores/fileDrop.js';
+  import { queueSchedule, openSchedulePanel } from '../stores/schedule.js';
   import SendDiffModal from './SendDiffModal.svelte';
   import PlacesList from './PlacesList.svelte';
 
@@ -2280,6 +2281,14 @@
       toggleFavorite: (isFav) => toggleFavorites(contextTargets(), isFav),
       rename: () => startRename(contextEntry),
       transfer: () => { const ents = contextTargets(); closeContext(); transferEntries(ents); },
+      // Scheduled start (v1.8.2 #174): queue scheduled = they just join it;
+      // else the schedule panel opens and they are queued once it is set.
+      transferLater: () => {
+        const ents = contextTargets();
+        closeContext();
+        if (get(queueSchedule)) transferEntries(ents);
+        else openSchedulePanel(() => transferEntries(ents));
+      },
       newItemIn: (kind) => requestNewFolderForEntry(contextEntry, kind),
       cut: () => { cutEntries(contextTargets()); closeContext(); },
       copy: () => { copyEntries(contextTargets()); closeContext(); },

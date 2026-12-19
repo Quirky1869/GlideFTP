@@ -47,6 +47,12 @@ transfers.subscribe(list => {
   hadActiveJobs = active.length > 0;
 });
 
+// Transfers paused on purpose (scheduled queue, v1.8.2 #174): when that
+// empties the active queue it is not a finished batch - no sound, no action.
+export function suppressNextQueueDone() {
+  if (get(transfers).some(isActive)) suppressQueueDone = true;
+}
+
 export async function initTransfers() {
   try {
     const list = await GetTransfers();

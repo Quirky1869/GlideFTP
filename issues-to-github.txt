@@ -1878,3 +1878,47 @@ Ctrl+Z (undo typing in a field) and "Drag onto a folder" = move it there
 (same panel), which were missing.
 
 ---
+
+#174
+Title: [UX] Schedule the transfer queue to start later
+Labels: enhancement, transfer-queue
+Version fixed: v1.8.2
+Description:
+A big download could only start right away. Starting the queue at a chosen
+time (at night for example), then quitting GlideFTP or shutting the
+computer down once it is finished, was wanted.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+The whole queue is scheduled, never one file. Go (transfer.Queue):
+holdUntil; Schedule(at) pauses every pending and running job (a running
+one keeps what it wrote and resumes from there), jobs added meanwhile are
+added paused, ReleaseSchedule restarts every paused job on an open
+connection to its server account (targetForJob) and returns the accounts
+without one; CancelSchedule drops it, jobs stay paused. queue.json is now
+{"jobs": [...], "holdUntil": ...} (a plain array is still read). Bindings
+in app_schedule.go: ScheduleQueue(atMs) / GetQueueSchedule /
+CancelQueueSchedule / StartScheduledQueue. Tests:
+internal/transfer/schedule_test.go.
+Frontend: stores/schedule.js keeps the clock (checked every 30 s and when
+the window comes back, so a sleeping computer starts it on wake-up). At
+the time, servers without an open connection are reconnected to their
+saved site when nobody has to type anything (saved password, anonymous or
+key file; never "ask password" / interactive; not while GlideFTP is
+locked; within the connection limit) and resumed there, else they wait for
+the "Resume" bar (hidden while the queue is scheduled). Pausing the queue
+on purpose is not a finished queue (no sound, no action).
+UI: ⏰ button in the queue header (shows the time once scheduled) opening
+SchedulePanel.svelte above it: quick times (tonight 22:00, tonight 02:00,
+in 1 h, in 3 h), or today / tomorrow + a time (02:00, 2h30, 2...), and
+"Once finished" (nothing / quit / shut down / command) = the same setting
+as the queue's right-click menu, so a choice shows on both sides; "Start
+now" and "Change the time" once scheduled. Paused rows show "scheduled" with the same clock icon as the button.
+The queue's right-click menu has "Schedule the start...", the files'
+right-click menu "Transfer later..." (opens the panel, the files are
+queued once scheduled, or join a schedule already set). Missed while
+GlideFTP was closed: ScheduleOverdueModal at the next launch, "Start now"
+or "Later" (schedule dropped, transfers stay paused).
+
+---

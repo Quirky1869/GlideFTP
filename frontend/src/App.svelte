@@ -21,10 +21,12 @@
   import { transfers, queueVisible, initTransfers, completedTransfer } from './stores/transfers.js';
   import { initCmdLog } from './stores/cmdlog.js';
   import { initFileDrop } from './stores/fileDrop.js';
+  import { initSchedule } from './stores/schedule.js';
   import { trapFocus } from './utils/focusTrap.js';
   import ConnectionBar from './components/ConnectionBar.svelte';
   import FileBrowser from './components/FileBrowser.svelte';
   import TransferQueue from './components/TransferQueue.svelte';
+  import ScheduleOverdueModal from './components/ScheduleOverdueModal.svelte';
   import SettingsPanel from './components/SettingsPanel.svelte';
   import SiteManager from './components/SiteManager.svelte';
   import NotifyModal from './components/NotifyModal.svelte';
@@ -97,6 +99,7 @@
     initCmdLog();
     initFileDrop();
     await initTransfers();
+    initSchedule();
     loadFavorites();
     initOpenFile();
     // A few seconds after startup, so the check never slows the first paint.
@@ -392,6 +395,8 @@
   <UpdateBanner />
 
   <!-- ── Transfer queue ─────────────────────────────────────────── -->
+  <!-- Scheduled queue missed while closed (v1.8.2 #174) -->
+  <ScheduleOverdueModal />
   {#if $queueVisible}
     <TransferQueue />
   {/if}
