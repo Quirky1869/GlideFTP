@@ -2217,12 +2217,20 @@ Done in v1.8.2.
 Onboarding.svelte, mounted by App.svelte when the setting onboardingDone
 is false (z-index 4850, jellyZoom like every popup, step contents pop with
 jellyZoom too): step 1 language (one bilingual line, English / Français
-with the sliding pill, applied at once), step 2 appearance (ThemeSelect +
-animations Yes / No and a note on resources), step 3 search index (Turn on
+with the sliding pill, applied at once), step 2 appearance (ThemeSelect,
+accent colour = ready-made square swatches on two lines, "Plain" (Blue =
+default, Violet, Pink, Mint, Orange) and "Gradients" at 135° (Nebula,
+Sunset, Lagoon, Orchid), applied at once, the chosen one with a ring and a
+tick, its name shown right of "Colour" ("Custom" for any other colour),
+and on Finish the colour picked there joins the colour picker's recent
+colours / gradients (utils/colorHistory.js, shared with ColorPicker.svelte;
+not when nothing was picked or the step was skipped), "More colors in Settings > Appearance > Color"; animations Yes / No
+and a note on resources), step 3 search index (Turn on
 / Don't turn on, "Details" opens SearchIndexModal in info mode, "you can
 change all of this later in the Settings"). Every choice is saved at once
 (saveSettings). Footer: "Skip, keep the default" (puts that step's
-defaults back: en / dark + animations on / index off, then goes on),
+defaults back: en / dark + default blue + animations on / index off, then
+goes on),
 Back, Next / Finish. Finish saves onboardingDone + searchIndexAsked, so
 the old first-launch search index popup is not shown on top of it (it is
 still shown to an existing user who never answered it). Light theme from

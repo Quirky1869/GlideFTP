@@ -1,4 +1,5 @@
 <script>
+  import { HISTORY_KEY, GRADIENT_HISTORY_KEY, loadHistory, addColorHistory, addGradientHistory } from '../utils/colorHistory.js';
   import { onMount } from 'svelte';
   import { t } from '../i18n/index.js';
   import { gradientAngle, DEFAULT_GRADIENT_ANGLE } from '../stores/settings.js';
@@ -17,8 +18,6 @@
 
   const DEFAULT_COLOR = '#5B8AF5';
   const DEFAULT_COLOR_2 = '#C15BF5';
-  const HISTORY_KEY = 'glideftp_color_history';
-  const GRADIENT_HISTORY_KEY = 'glideftp_gradient_history'; // [{ c1, c2, a }]
 
   // Two tabs: "Uni" (single color = color 1, hue wheel) and "Dégradé"
   // (color 1 → color 2, angle). The tab shown when saving is the mode applied.
@@ -35,14 +34,6 @@
 
   let wheelCanvas;
   let svCanvas;
-
-  function loadHistory(key) {
-    try {
-      const stored = localStorage.getItem(key);
-      if (stored) return JSON.parse(stored);
-    } catch {}
-    return [];
-  }
 
   onMount(() => {
     colorHistory = loadHistory(HISTORY_KEY).filter(c => hexToRgb(c || ''));
@@ -278,11 +269,9 @@
     const isGradient = tab === 'gradient';
     const [c1, c2] = [cols[0].hex, cols[1].hex];
     if (isGradient) {
-      gradientHistory = [{ c1, c2, a: deg }, ...gradientHistory.filter(p => p.c1 !== c1 || p.c2 !== c2 || gradientAngle(p.a) !== deg)].slice(0, 8);
-      try { localStorage.setItem(GRADIENT_HISTORY_KEY, JSON.stringify(gradientHistory)); } catch {}
+      gradientHistory = addGradientHistory(c1, c2, deg, gradientAngle, gradientHistory);
     } else {
-      colorHistory = [c1, ...colorHistory.filter(c => c !== c1)].slice(0, 8);
-      try { localStorage.setItem(HISTORY_KEY, JSON.stringify(colorHistory)); } catch {}
+      colorHistory = addColorHistory(c1, colorHistory);
     }
     onApply({ color: c1, gradient: isGradient, color2: c2, angle: deg });
   }

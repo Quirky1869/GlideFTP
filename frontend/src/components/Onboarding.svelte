@@ -9,8 +9,9 @@
   import { onMount, onDestroy } from 'svelte';
   import { get } from 'svelte/store';
   import { t } from '../i18n/index.js';
-  import { settings, saveSettings, animationsOn, LIGHT_THEMES } from '../stores/settings.js';
+  import { settings, saveSettings, animationsOn, LIGHT_THEMES, DEFAULT_ACCENT, DEFAULT_ACCENT_2, DEFAULT_GRADIENT_ANGLE, gradientAngle } from '../stores/settings.js';
   import { jellyZoom, slidingPill } from '../utils/motion.js';
+  import { addColorHistory, addGradientHistory } from '../utils/colorHistory.js';
   import { trapFocus } from '../utils/focusTrap.js';
   import ThemeSelect from './ThemeSelect.svelte';
   import FlashbangConfirm from './FlashbangConfirm.svelte';
@@ -22,9 +23,43 @@
   // Defaults of each step (same values as settings.Default() in Go)
   const DEFAULTS = [
     { language: 'en' },
-    { theme: 'dark', animations: true },
+    { theme: 'dark', animations: true, accentColor: DEFAULT_ACCENT, accentGradient: false, accentColor2: DEFAULT_ACCENT_2, accentGradientAngle: DEFAULT_GRADIENT_ANGLE },
     { searchIndexEnabled: false },
   ];
+
+  // Ready-made accent colours (step 2): 5 plain + 4 gradients; the full
+  // picker stays in Settings > Appearance > Colour. The first one is the
+  // default accent.
+  const COLORS = [
+    { c1: DEFAULT_ACCENT, name: 'obColorBlue' },
+    { c1: '#9B5BF5', name: 'obColorViolet' },
+    { c1: '#E0479E', name: 'obColorPink' },
+    { c1: '#3FB27F', name: 'obColorMint' },
+    { c1: '#F0883E', name: 'obColorOrange' },
+  ];
+  const GRADIENTS = [
+    { c1: DEFAULT_ACCENT, c2: DEFAULT_ACCENT_2, name: 'obColorNebula' },
+    { c1: '#E0479E', c2: '#F0883E', name: 'obColorSunset' },
+    { c1: '#20B2AA', c2: '#5B8AF5', name: 'obColorLagoon' },
+    { c1: '#8E5BF5', c2: '#F55BA0', name: 'obColorOrchid' },
+  ];
+  // Name shown right of "Colour": the chosen swatch, else "custom"
+  $: chosen = [...COLORS, ...GRADIENTS].find(c => isCurrent(c, s));
+  $: chosenName = !chosen ? $t('obColorCustom')
+    : chosen === COLORS[0] ? `${$t(chosen.name)} (${$t('themeDefaultTag')})` : $t(chosen.name);
+  const same = (a, b) => (a || '').toLowerCase() === (b || '').toLowerCase();
+  function isCurrent(col, st) {
+    const grad = !!st.accentGradient;
+    if (!!col.c2 !== grad || !same(col.c1, st.accentColor || DEFAULT_ACCENT)) return false;
+    return !grad || same(col.c2, st.accentColor2 || DEFAULT_ACCENT_2);
+  }
+  let pickedColor = false; // a swatch was clicked: its colour goes to the picker's recent colours at the end
+  function pickColor(col) {
+    pickedColor = true;
+    apply(col.c2
+      ? { accentColor: col.c1, accentGradient: true, accentColor2: col.c2, accentGradientAngle: DEFAULT_GRADIENT_ANGLE }
+      : { accentColor: col.c1, accentGradient: false });
+  }
 
   let step = 0;
   let confirmFlashbang = false; // light theme asked for, waiting for the joke warning
@@ -53,6 +88,14 @@
     if (step < STEPS - 1) { step++; return; }
     busy = true;
     try {
+      // The colour finally chosen joins the recent colours of Settings >
+      // Appearance > Colour (not the default blue when nothing was picked).
+      if (pickedColor) {
+        const st = get(settings) || {};
+        const c1 = st.accentColor || DEFAULT_ACCENT;
+        if (st.accentGradient) addGradientHistory(c1, st.accentColor2 || DEFAULT_ACCENT_2, gradientAngle(st.accentGradientAngle), gradientAngle);
+        else addColorHistory(c1);
+      }
       await apply({ onboardingDone: true, searchIndexAsked: true });
     } finally {
       busy = false;
@@ -60,6 +103,7 @@
     onDone();
   }
   async function skipStep() {
+    if (step === 1) pickedColor = false; // back to the default blue: nothing to remember
     // The flashbang joke is not shown here: going back to the default
     // (dark) theme is never a light one.
     await apply(DEFAULTS[step]);
@@ -126,6 +170,34 @@
             <span class="ob-label">{$t('theme')}</span>
             <ThemeSelect value={s.theme || 'dark'} onPick={pickTheme} zIndex={4860} />
           </div>
+          <div class="ob-color">
+            <div class="ob-color-head">
+              <span class="ob-label">{$t('accentColor')}</span>
+              <span class="ob-color-name">{chosenName}</span>
+            </div>
+            {#each [['obColorsPlain', COLORS], ['obColorsGradient', GRADIENTS]] as [label, list]}
+              <div class="ob-color-line">
+                <span class="ob-sub">{$t(label)}</span>
+                <div class="ob-swatches" role="radiogroup" aria-label={$t(label)}>
+                  {#each list as col}
+                    <button
+                      class="ob-swatch"
+                      class:on={isCurrent(col, s)}
+                      role="radio"
+                      aria-checked={isCurrent(col, s)}
+                      title={$t(col.name)}
+                      style="background: {col.c2 ? `linear-gradient(135deg, ${col.c1}, ${col.c2})` : col.c1}"
+                      on:click={() => pickColor(col)}
+                    >
+                      {#if isCurrent(col, s)}
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="5 12.5 10 17.5 19 7"/></svg>
+                      {/if}
+                    </button>
+                  {/each}
+                </div>
+              </div>
+            {/each}
+          </div>
           <div class="ob-row">
             <span class="ob-label">{$t('animations')}</span>
             <div class="toggle-group" use:slidingPill>
@@ -135,6 +207,7 @@
             </div>
           </div>
           <div class="ob-text small">{$t('obAnimationsText')}</div>
+          <div class="ob-text small">{$t('obMoreColors')}</div>
         {:else}
           <div class="ob-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg></div>
           <div class="ob-q">{$t('obSearchTitle')}</div>
@@ -236,6 +309,30 @@
   max-width: 380px;
 }
 .ob-label { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.ob-color { width: 100%; max-width: 380px; display: flex; flex-direction: column; gap: 8px; }
+.ob-color-head { display: flex; align-items: center; justify-content: space-between; }
+.ob-color-name { font-size: 12px; color: var(--text-secondary); }
+.ob-color-line { display: flex; align-items: center; gap: 12px; }
+.ob-sub { width: 70px; text-align: left; font-size: 12px; color: var(--text-secondary); }
+.ob-swatches { display: flex; gap: 8px; }
+.ob-swatch {
+  width: 34px;
+  height: 34px;
+  border-radius: 9px;
+  border: 2px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: white;
+  transition: transform 0.12s, border-color 0.12s;
+}
+.ob-swatch:hover { transform: scale(1.08); }
+.ob-swatch svg { width: 18px; height: 18px; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35)); }
+/* chosen one: a ring in the text colour (white on dark themes) + a tick */
+.ob-swatch.on { border-color: var(--text-primary); }
+.ob-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .ob-details {
   background: none;
   border: none;
