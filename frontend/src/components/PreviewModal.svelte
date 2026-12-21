@@ -4,7 +4,7 @@
   // Quick preview window (Space in a file panel): an image, a PDF or the
   // start of a text file. Space handling is in stores/preview.js; Escape /
   // ✕ / click outside close it too.
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
   import { t } from '../i18n/index.js';
   import { trapFocus } from '../utils/focusTrap.js';
   import { formatBytes } from '../stores/transfers.js';
@@ -13,7 +13,26 @@
   import PdfView from './PdfView.svelte';
 
   let box;
-  onMount(() => box?.focus());
+  // Focus goes back to the file panel as soon as the preview closes (not at
+  // the end of its closing animation), so the arrow keys move to the next
+  // file right away (v1.8.2 #177). Right-click "Quick preview": the menu item
+  // is gone, so the panel of that side is used.
+  let previousFocus = null;
+  let side = null;
+  onMount(() => {
+    previousFocus = document.activeElement;
+    side = $preview?.side;
+    box?.focus();
+  });
+  const unsubscribe = preview.subscribe((v) => {
+    if (v || !box) return;
+    let target = previousFocus;
+    if (!target?.isConnected || target === document.body || box.contains(target)) {
+      target = document.querySelector(`.browser[data-side="${side}"]`);
+    }
+    target?.focus({ preventScroll: true });
+  });
+  onDestroy(unsubscribe);
 
   // PDF that pdf.js could not read: shown like an unsupported file
   let pdfError = '';

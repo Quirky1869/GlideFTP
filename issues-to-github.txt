@@ -1982,3 +1982,26 @@ window keeps its size meanwhile; a click on another site or "New site"
 during the effect cancels it).
 
 ---
+
+#177
+Title: [Bug] Arrow keys do nothing after closing the quick preview
+Labels: bug, ui
+Version fixed: v1.8.2
+Description:
+Select a file, press Space (quick preview), let it close, then press the
+up / down arrows: nothing happens. The file had to be clicked again before
+the arrows moved the selection.
+
+Solution (closing comment):
+Fixed in v1.8.2.
+
+The preview window took the focus when it opened (box.focus()) and never
+gave it back: once closed, the focus was on nothing, so the panel's
+keydown handler never received the arrows. PreviewModal.svelte now keeps
+the element focused before it opened and focuses it again as soon as the
+preview store becomes empty (not at the end of the closing animation, so
+the arrows work immediately). When that element is gone (right-click
+"Quick preview": the menu item no longer exists), the file panel of that
+side is focused instead (FileBrowser's .browser now has data-side).
+
+---

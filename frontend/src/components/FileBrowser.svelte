@@ -1864,6 +1864,7 @@
   class:drag-over={dragOver}
   style="--wails-drop-target: drop; --hold-ms: {holdMs}ms; --date-col-w: {colW.date ?? dateColWidth}px; --size-col-w: {colW.size ?? 80}px;{colW.name ? ` --name-col-w: ${colW.name}px;` : ''}"
   bind:this={panelEl}
+  data-side={side}
   tabindex="-1"
   on:keydown={handlePanelKeydown}
   on:contextmenu={handleBrowserContextMenu}
