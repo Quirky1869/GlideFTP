@@ -2155,3 +2155,41 @@ window (Application group) and to the top bar buttons' tooltips, e.g.
 "Settings (Ctrl+,)".
 
 ---
+
+#183
+Title: [Bug] The whole window stops responding after closing the quick preview
+Labels: bug, ui
+Version fixed: v1.8.2
+Description:
+Open the quick preview of a file (Space, or right-click "Quick preview"),
+then close it: from then on GlideFTP no longer reacts to anything (clicks,
+keys, nothing changes on screen) and has to be killed. Regression of the
+v1.8.2 development version only: v1.8.1 is not affected.
+
+Solution (closing comment):
+Fixed in v1.8.2.
+
+Cause: the closing animation added to every popup in #168
+(out:jellyZoom|global on the preview box). PreviewModal is mounted by
+App.svelte's {#if $preview}; with an outro, Svelte keeps the component on
+screen while the animation plays, and the component, subscribed to the
+preview store itself, is still updated once the store is back to null.
+Its template read p.entry.name with p = null: TypeError thrown inside
+Svelte's flush(). An error there leaves Svelte's update_scheduled flag
+set, so no update is ever scheduled again: the page keeps running (timers,
+key events received) but the screen never changes - it looks frozen at
+0 % CPU. Same with the animations setting off (a 0 ms outro still runs).
+Found by reproducing it with a debug build (unminified, window error /
+unhandledrejection logged, keys sent with wtype): the stack pointed to
+PreviewModal's update.
+
+Fix: utils/latched.js, latched(store) = derived store keeping the last
+non-null value. PreviewModal reads its contents from latched(preview)
+while App still tests the live $preview, so the preview closes at once and
+the closing animation shows the last file. The other popups were checked:
+they test their store in their own {#if}, and Svelte never updates a block
+that is playing its outro, so they are not affected. Rule for new popups:
+a component mounted in a parent's {#if $store} that reads that same store
+must read it through latched().
+
+---

@@ -11,6 +11,11 @@
   import { preview, closePreview } from '../stores/preview.js';
   import { openEntry } from '../stores/openfile.js';
   import PdfView from './PdfView.svelte';
+  import { latched } from '../utils/latched.js';
+
+  // Contents read from the last shown preview: the box is still on screen
+  // during its closing animation, when $preview is already null (#183).
+  const shown = latched(preview);
 
   let box;
   // Focus goes back to the file panel as soon as the preview closes (not at
@@ -53,7 +58,7 @@
     openEntry(side, entry);
   }
 
-  $: p = $preview;
+  $: p = $shown;
   $: r = p?.result;
 </script>
 
