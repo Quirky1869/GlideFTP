@@ -198,6 +198,17 @@
       }
       return;
     }
+    // Ctrl+W = close the active connection tab, like a web browser
+    // (v1.8.2 #170), same as its ✕ (asks first when transfers are running).
+    // Only with the tab strip shown (2+ connections); also from a field, but
+    // not with a window or panel open on top.
+    if (ctrl && !e.shiftKey && !e.altKey && k === 'w') {
+      e.preventDefault();
+      const inDialog = e.target?.closest?.('[role="dialog"]');
+      const overlay = showShortcuts || $preview || showSettings || showSiteManager || $notification || $transferGuard || $syncPrompt || $releaseNotes || $queueDoneCountdown;
+      if ($connections.length > 1 && !inDialog && !overlay && $activeConnectionId) closeTab($activeConnectionId);
+      return;
+    }
     // WebKit-GTK doesn't fire native undo in bound inputs - force it
     if ((e.ctrlKey || e.metaKey) && e.key === 'z') {
       const el = document.activeElement;
@@ -327,7 +338,7 @@
           <button
             class="conn-tab-close"
             on:click|stopPropagation={() => closeTab(conn.id)}
-            title={$t('disconnectTab')}
+            title="{$t('disconnectTab')} (Ctrl+W)"
           >✕</button>
         </div>
       {/each}

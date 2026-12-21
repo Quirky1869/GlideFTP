@@ -778,3 +778,11 @@ html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-input, .por
 html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-input, .port-stepper) input:focus {
   box-shadow: var(--relief-in-sm), 0 0 0 1px var(--accent) !important;
 }
+
+/* [R9-1] Connection port once connected: the - / + are disabled, and the
+   generic "disabled button = flat" rule took their relief away, while the
+   other connection fields (also locked) stay embossed. They keep their
+   raised look (the stepper is already dimmed as a whole). */
+html:is([data-theme="relief"], [data-theme="relief-light"]) .port-stepper .port-step-btn:disabled {
+  box-shadow: var(--relief-out-sm) !important;
+}

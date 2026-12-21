@@ -1,4 +1,4 @@
-// Last non-null value of a store (v1.8.2 #183). A popup whose box has a
+// Last non-null value of a store (v1.8.2 #168). A popup whose box has a
 // closing animation (#168) stays on screen while it plays, and Svelte still
 // updates it once its store is back to null: reading `$store.name` there
 // throws, and an error during a Svelte update stops every later screen

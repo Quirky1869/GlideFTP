@@ -465,6 +465,7 @@ export default {
   kTab: 'Tab',
   scNextTab: 'Next connection tab',
   scPrevTab: 'Previous connection tab',
+  scCloseTab: 'Close the connection tab',
   kClick: 'Click',
   kDblClick: 'Double-click',
   kRightClick: 'Right-click',

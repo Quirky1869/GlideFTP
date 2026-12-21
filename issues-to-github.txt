@@ -1708,6 +1708,20 @@ up (utils/explode.js explodeRects: a red flash on each row and 12 sparks
 flying out, in a fixed layer above everything so it plays even when the
 rows are deleted at once, Web Animations API, 15 rows at most, removed
 after the animation). Off with the animations setting.
+
+Closing outro and quick preview: with the closing animation, the whole
+window stopped responding after the quick preview was closed (Space or
+right-click "Quick preview"), animations on or off. PreviewModal is mounted
+by App's {#if $preview}; during its outro Svelte kept the component on
+screen and, subscribed to the preview store itself, still updated it with
+the store back to null: p.entry.name threw inside Svelte's flush(), which
+leaves its update flag set, so the screen was never updated again (page
+still running, 0 % CPU). utils/latched.js: latched(store) = derived store
+keeping the last non-null value; PreviewModal reads its contents from
+latched(preview) while App still tests the live $preview (closes at once,
+the outro shows the last file). The other popups test their store in
+their own {#if}, and Svelte never updates a block playing its outro, so
+they were not affected.
 ---
 
 #169
@@ -1735,13 +1749,13 @@ the popup animation (jellyZoom).
 ---
 
 #170
-Title: [UX] Switch between connection tabs with Ctrl+Tab / Ctrl+Shift+Tab
+Title: [UX] Switch between connection tabs with Ctrl+Tab / Ctrl+Shift+Tab, close one with Ctrl+W
 Labels: enhancement, ui
 Version fixed: v1.8.2
 Description:
 With several connections open, moving from one tab to another needed the
 mouse. Web browsers switch tabs with Ctrl+Tab and Ctrl+Shift+Tab; the same
-was wanted here.
+was wanted here, and Ctrl+W to close the active tab.
 
 Solution (closing comment):
 Changed in v1.8.2.
@@ -1758,6 +1772,11 @@ Shift+Tab, which first made Ctrl+Shift+Tab do nothing), e.code "Tab" or
 keyCode 9; utils/focusTrap.js accepts the same, so Shift+Tab stays inside
 popups too. Added to the
 F1 shortcuts window (utils/shortcuts.js, Application group, kTab token).
+Ctrl+W closes the active connection tab, like a web browser: same as the
+tab's ✕ (closeTab, so it asks first when transfers are running; the next
+active tab is chosen the same way). Same conditions as Ctrl+Tab (2 or
+more connections, nothing open on top); preventDefault. In the F1 window
+and in the ✕ tooltip ("Disconnect (Ctrl+W)").
 
 ---
 
@@ -2100,7 +2119,10 @@ What changes in these themes:
   finished) the same way: check boxes and radio dots = small hollows with
   an accent tick / centre;
 - colour picker: empty recent places = small hollows;
-- file rows: separators nearly invisible, hovered / selected row rounded.
+- file rows: separators nearly invisible, hovered / selected row rounded;
+- connection port once connected: the disabled - / + stay raised like
+  the other locked connection fields (the generic "disabled button =
+  flat" rule had removed their relief).
 The file is organised in numbered rounds ([R2-1]...) so one change can be
 removed on its own.
 
@@ -2153,43 +2175,25 @@ window is closed first. Ctrl+S is ignored while typing in the Sites
 window, where it would close the form being edited. Added to the F1
 window (Application group) and to the top bar buttons' tooltips, e.g.
 "Settings (Ctrl+,)".
-
----
-
-#183
-Title: [Bug] The whole window stops responding after closing the quick preview
-Labels: bug, ui
-Version fixed: v1.8.2
-Description:
-Open the quick preview of a file (Space, or right-click "Quick preview"),
-then close it: from then on GlideFTP no longer reacts to anything (clicks,
-keys, nothing changes on screen) and has to be killed. Regression of the
-v1.8.2 development version only: v1.8.1 is not affected.
-
-Solution (closing comment):
-Fixed in v1.8.2.
-
-Cause: the closing animation added to every popup in #168
-(out:jellyZoom|global on the preview box). PreviewModal is mounted by
-App.svelte's {#if $preview}; with an outro, Svelte keeps the component on
-screen while the animation plays, and the component, subscribed to the
-preview store itself, is still updated once the store is back to null.
-Its template read p.entry.name with p = null: TypeError thrown inside
-Svelte's flush(). An error there leaves Svelte's update_scheduled flag
-set, so no update is ever scheduled again: the page keeps running (timers,
-key events received) but the screen never changes - it looks frozen at
-0 % CPU. Same with the animations setting off (a 0 ms outro still runs).
-Found by reproducing it with a debug build (unminified, window error /
-unhandledrejection logged, keys sent with wtype): the stack pointed to
-PreviewModal's update.
-
-Fix: utils/latched.js, latched(store) = derived store keeping the last
-non-null value. PreviewModal reads its contents from latched(preview)
-while App still tests the live $preview, so the preview closes at once and
-the closing animation shows the last file. The other popups were checked:
-they test their store in their own {#if}, and Svelte never updates a block
-that is playing its outro, so they are not affected. Rule for new popups:
-a component mounted in a parent's {#if $store} that reads that same store
-must read it through latched().
+In the saved sites window (Ctrl+S then no mouse needed), Up / Down walk
+through the sites (from none selected: Down = first, Up = last; the list
+scrolls to keep it visible) and Enter connects to the selected one like
+its quick connect arrow (keep / replace and password prompts as usual).
+SiteManager.svelte handleSiteKeys, a window capture listener (a file panel
+still focused after Ctrl+S must not move its own selection), inactive
+while typing in a field, while reordering or choosing the sites to
+export, with one of the window's dialogs or a notification open; Enter
+also not while editing a site or confirming a delete, and a focused button
+of the window keeps its own Enter. Not listed in the F1 window (user's
+choice).
+The window's "Connection already active" dialog (Keep and open a new one /
+Replace / Cancel) and its password prompt left the focus in the sites
+list behind them, so Tab and the arrows kept acting there. New Svelte
+action utils/dialogKeys.js (with trapFocus): focuses the first enabled
+button when the dialog opens (the password prompt keeps its field
+focused), Up / Down move between its buttons (wrapping around), Escape
+closes the dialog only (stopPropagation: before, it also closed the whole
+Sites window), and the focus goes back to where it was when it closes,
+unless it already moved on (password prompt opened by Keep).
 
 ---

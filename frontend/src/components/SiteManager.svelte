@@ -5,10 +5,11 @@
   import { connectBySite, connectBySiteWithPassword, addConnection, connections, connectionStatus, refreshRemote } from '../stores/connection.js';
   import { settings, ftpDefaultPort, defaultPortFor } from '../stores/settings.js';
   import { trapFocus } from '../utils/focusTrap.js';
+  import { dialogKeys } from '../utils/dialogKeys.js';
   import { jellyZoom, jellyRise, slidingPill, wipeDown } from '../utils/motion.js';
   import { poofAt } from '../utils/explode.js';
   import { animationsOn } from '../stores/settings.js';
-  import { notify } from '../stores/notify.js';
+  import { notify, notification } from '../stores/notify.js';
 
   export let onClose = () => {};
   export let initialSiteId = null; // site selected on open (e.g. just saved from the connection screen)
@@ -285,6 +286,42 @@
   function closeForm() {
     closeEditForm(() => { editMode = false; form = emptyForm(); selectedSite = null; });
   }
+
+  // Keyboard (v1.8.2 #182, with Ctrl+S): Up / Down walk through the saved
+  // sites, Enter connects to the selected one like its quick connect arrow.
+  // Not while typing in a field, editing a site (Enter), reordering,
+  // choosing the sites to export, or with one of this window's dialogs or a
+  // notification on top. Window capture listener: a file panel that still
+  // has the focus after Ctrl+S must not move its own selection too.
+  // Not listed in the F1 window (user's choice).
+  let siteItemsEl;
+  function handleSiteKeys(e) {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+    if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+    if (reorderMode || exportSelectMode || showExportDialog || showImportPassphrase
+      || showPasswordPrompt || showKeepOrReplace || $notification || !sites.length) return;
+    if (e.key === 'Enter') {
+      // A button of this window that has the focus keeps its own Enter
+      if (e.target?.closest?.('.modal button')) return;
+      if (editMode || confirmDeleteId || !selectedSite || connecting) return;
+      e.preventDefault();
+      e.stopPropagation();
+      connectToSite(selectedSite.id);
+      return;
+    }
+    e.preventDefault();
+    e.stopPropagation();
+    const i = selectedSite ? sites.findIndex(s => s.id === selectedSite.id) : -1;
+    let next;
+    if (i < 0) next = e.key === 'ArrowDown' ? 0 : sites.length - 1;
+    else next = Math.max(0, Math.min(sites.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+    if (next === i) return;
+    selectSite(sites[next]);
+    siteItemsEl?.querySelectorAll('.site-item')[next]?.scrollIntoView({ block: 'nearest' });
+  }
+  window.addEventListener('keydown', handleSiteKeys, true);
+  onDestroy(() => window.removeEventListener('keydown', handleSiteKeys, true));
 
   function toggleReorderMode() {
     reorderMode = !reorderMode;
@@ -708,7 +745,7 @@
              (slidingPill, v1.8.2 #168). Own wrapper with overflow hidden: its
              bounce past the first / last site must not overflow the scrolling
              list (a scrollbar flashed and the window changed size). -->
-        <div class="site-items" use:slidingPill={{ item: '.site-item', pill: '.site-pill' }}>
+        <div class="site-items" bind:this={siteItemsEl} use:slidingPill={{ item: '.site-item', pill: '.site-pill' }}>
         <span class="site-pill" aria-hidden="true"></span>
         {#each sites as site (site.id)}
           <div
@@ -1117,7 +1154,7 @@
 <!-- Keep-or-replace overlay -->
 {#if showKeepOrReplace}
   <div class="pwd-overlay">
-    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" style="width: 380px" use:trapFocus>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" style="width: 380px" use:trapFocus use:dialogKeys={{ onEscape: () => showKeepOrReplace = false }}>
       <div class="pwd-title">{$t('keepOrReplaceTitle')}</div>
       <div class="pwd-site">{$t('keepOrReplaceMsg')}</div>
       <div class="pwd-actions" style="flex-direction: column; gap: 8px; margin-top: 4px;">
@@ -1157,7 +1194,7 @@
 <!-- Password prompt overlay -->
 {#if showPasswordPrompt}
   <div class="pwd-overlay">
-    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" use:trapFocus>
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" use:trapFocus use:dialogKeys={{ onEscape: () => showPasswordPrompt = false, focus: false }}>
       <div class="pwd-title">{$t('passwordPromptTitle')}</div>
       <div class="pwd-site">{promptSiteName}</div>
       <label class="pwd-label">{$t('passwordPromptLabel')} {promptSiteName}</label>

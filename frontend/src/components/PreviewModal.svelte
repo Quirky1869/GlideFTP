@@ -14,7 +14,7 @@
   import { latched } from '../utils/latched.js';
 
   // Contents read from the last shown preview: the box is still on screen
-  // during its closing animation, when $preview is already null (#183).
+  // during its closing animation, when $preview is already null (#168).
   const shown = latched(preview);
 
   let box;

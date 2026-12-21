@@ -31,6 +31,7 @@ export const SHORTCUT_GROUPS = [
     items: [
       { keys: [['Ctrl', 'kTab']], label: 'scNextTab' },
       { keys: [['Ctrl', 'kShift', 'kTab']], label: 'scPrevTab' },
+      { keys: [['Ctrl', 'W']], label: 'scCloseTab' },
       { keys: [['Ctrl', 'S']], label: 'scSites' },
       { keys: [['Ctrl', 'J']], label: 'scQueue' },
       { keys: [['Ctrl', ',']], label: 'scSettings' },

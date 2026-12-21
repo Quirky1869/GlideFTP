@@ -465,6 +465,7 @@ export default {
   kTab: 'Tab',
   scNextTab: 'Onglet de connexion suivant',
   scPrevTab: 'Onglet de connexion précédent',
+  scCloseTab: "Fermer l'onglet de connexion",
   kClick: 'Clic',
   kDblClick: 'Double-clic',
   kRightClick: 'Clic droit',
