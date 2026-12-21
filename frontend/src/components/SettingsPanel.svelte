@@ -4,12 +4,13 @@
   import { t, locale } from '../i18n/index.js';
   import SettingRow from './SettingRow.svelte';
   import HintButton from './HintButton.svelte';
-  import { settings, saveSettings, gradientAngle, animationsOn, DEFAULT_ACCENT, DEFAULT_ACCENT_2, DEFAULT_GRADIENT_ANGLE } from '../stores/settings.js';
+  import { settings, saveSettings, gradientAngle, animationsOn, DEFAULT_ACCENT, DEFAULT_ACCENT_2, DEFAULT_GRADIENT_ANGLE, LIGHT_THEMES } from '../stores/settings.js';
   import { BrowseLocalDir, ExportSettings, ImportSettings, GetSearchIndexInfo, ClearSearchIndex, ChooseCustomSound, InstallCustomSound, RemoveCustomSound, GetAppVersion, GetLocalPlaces } from '../../wailsjs/go/main/App.js';
   import SearchIndexModal from './SearchIndexModal.svelte';
   import { formatBytes } from '../stores/transfers.js';
   import ColorPicker from './ColorPicker.svelte';
   import ThemeSelect from './ThemeSelect.svelte';
+  import FlashbangConfirm from './FlashbangConfirm.svelte';
   import SoundTrimmer from './SoundTrimmer.svelte';
   import MasterPasswordModal from './MasterPasswordModal.svelte';
   import PlacesList from './PlacesList.svelte';
@@ -537,7 +538,6 @@
   // Light themes (Light, Light glass): a (joke) warning first - "flashbang
   // mode" - only when coming from a dark one (Dark, Glass). confirmFlashbang
   // = the light theme asked for, false = no warning shown.
-  const LIGHT_THEMES = ['light', 'glass-light', 'relief-light'];
   let confirmFlashbang = false;
   function pickTheme(theme) {
     if (form.theme === theme) return;
@@ -1128,17 +1128,7 @@
 
 <!-- Light theme warning ("flashbang mode") - Escape stays here, it must not close Settings -->
 {#if confirmFlashbang}
-  <div class="flash-overlay" on:click|self={() => answerFlashbang(false)} on:keydown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); answerFlashbang(false); } }}>
-    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="flash-box" use:trapFocus role="dialog" aria-modal="true">
-      <div class="flash-icon">😎</div>
-      <div class="flash-title">{$t('flashbangTitle')}</div>
-      <div class="flash-msg">{$t('flashbangMsg')}</div>
-      <div class="flash-actions">
-        <button class="flash-no" use:focusOnOpen on:click={() => answerFlashbang(false)}>{$t('flashbangNo')}</button>
-        <button class="flash-yes" on:click={() => answerFlashbang(true)}>{$t('flashbangYes')}</button>
-      </div>
-    </div>
-  </div>
+  <FlashbangConfirm onAnswer={answerFlashbang} />
 {/if}
 
 {#if showDateTip}

@@ -238,6 +238,8 @@ func (a *App) ImportSettings() (*settings.Settings, error) {
 	if err := json.Unmarshal(data, s); err != nil {
 		return nil, fmt.Errorf("fichier de paramètres invalide : %w", err)
 	}
+	// An imported file never brings the first steps window back (#184)
+	s.OnboardingDone = true
 	if err := s.Save(); err != nil {
 		return nil, err
 	}

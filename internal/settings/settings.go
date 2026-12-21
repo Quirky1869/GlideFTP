@@ -55,6 +55,11 @@ type Settings struct {
 	// popup has been answered on this device.
 	SearchIndexEnabled bool `json:"searchIndexEnabled"`
 	SearchIndexAsked   bool `json:"searchIndexAsked"`
+	// First steps window (v1.8.2 #184): language, theme + animations, search
+	// index, shown once on the very first launch. A settings file written by
+	// an older version has no such key: Load counts it as done (an update
+	// never shows it).
+	OnboardingDone bool `json:"onboardingDone"`
 	// Look for a newer GitHub release at startup (app_update.go).
 	// SkippedUpdateVersion: "Ignorer cette version" was clicked for it, no
 	// banner until a newer one is published.
@@ -141,11 +146,20 @@ func Load() (*Settings, error) {
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {
-		return Default(), nil
+		d := Default()
+		// No settings yet but saved sites: GlideFTP was already used here.
+		if _, e := os.Stat(filepath.Join(filepath.Dir(path), "sites.json")); e == nil {
+			d.OnboardingDone = true
+		}
+		return d, nil
 	}
 	s := Default()
+	// A file without the key comes from an older version: not a first launch.
+	s.OnboardingDone = true
 	if err := json.Unmarshal(data, s); err != nil {
-		return Default(), nil
+		d := Default()
+		d.OnboardingDone = true
+		return d, nil
 	}
 	// Pre-v1.7.8 files hold an unused Go layout ("2006-01-02 15:04"); the
 	// frontend now expects %-tokens (see frontend/src/utils/dateFormat.js).

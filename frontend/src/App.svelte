@@ -34,6 +34,7 @@
   import OpenedFileModal from './components/OpenedFileModal.svelte';
   import { initOpenFile } from './stores/openfile.js';
   import SearchIndexModal from './components/SearchIndexModal.svelte';
+  import Onboarding from './components/Onboarding.svelte';
   import UpdateBanner from './components/UpdateBanner.svelte';
   import ResumeBanner from './components/ResumeBanner.svelte';
   import CompareLegend from './components/CompareLegend.svelte';
@@ -80,6 +81,7 @@
   $: pendingCount = $transfers.filter(j => j.status === 'pending' || j.status === 'running').length;
 
   let showSearchIndexIntro = false;
+  let showOnboarding = false; // first steps window (v1.8.2 #184)
   async function answerSearchIndexIntro(enable) {
     showSearchIndexIntro = false;
     await saveSettings({ ...get(settings), searchIndexEnabled: enable, searchIndexAsked: true });
@@ -91,8 +93,11 @@
     refreshSecurity();
     startSecurityWatch();
     const s = await loadSettings();
-    // First launch on this device: explain the (opt-in) search index once.
-    if (s && !s.searchIndexAsked) showSearchIndexIntro = true;
+    // Very first launch on this computer: the first steps window (#184),
+    // which also asks about the search index. Else, the search index
+    // explanation once if it was never answered.
+    if (s && !s.onboardingDone) showOnboarding = true;
+    else if (s && !s.searchIndexAsked) showSearchIndexIntro = true;
     lastDefaultLocalDir = s?.defaultLocalDir || '';
     lastShowHidden = !!s?.showHiddenFiles;
     await initLocalDir(lastDefaultLocalDir);
@@ -127,6 +132,9 @@
   function handleKeydown(e) {
     // Locked: no shortcut at all (LockScreen handles its own keys).
     if (!$security.loaded || $security.locked) return;
+    // First steps window: no shortcut either (Escape, Ctrl+S... would open
+    // or close things behind it)
+    if (showOnboarding) return;
     // F1 = keyboard shortcuts window, wherever the focus is
     if (e.key === 'F1') {
       e.preventDefault();
@@ -283,6 +291,17 @@
         aria-label={$t('shortcutsButton')}
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M10 13h4M8 16h8"/></svg>
+      </button>
+      <!-- Test button (#184): opens the first steps window. To be put in a
+           comment (not deleted) when the user asks, at the latest before
+           publishing v1.8.2; reactivated on request (see CLAUDE.md). -->
+      <button
+        class="topbar-btn shortcuts-btn"
+        on:click={() => { showShortcuts = false; showSettings = false; showSiteManager = false; showOnboarding = true; }}
+        title="Test : premiers pas"
+        aria-label="Test : premiers pas"
+      >
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
       </button>
     </div>
     <div class="topbar-center">
@@ -457,6 +476,9 @@
   {/if}
   <WindowSizeOverlay />
   <OpenedFileModal />
+  {#if showOnboarding}
+    <Onboarding onDone={() => showOnboarding = false} />
+  {/if}
   {#if showSearchIndexIntro}
     <SearchIndexModal
       mode="intro"

@@ -387,6 +387,7 @@ export namespace settings {
 	    customSoundEnd: number;
 	    searchIndexEnabled: boolean;
 	    searchIndexAsked: boolean;
+	    onboardingDone: boolean;
 	    checkUpdates: boolean;
 	    skippedUpdateVersion: string;
 	    syncCreateMissing: boolean;
@@ -440,6 +441,7 @@ export namespace settings {
 	        this.customSoundEnd = source["customSoundEnd"];
 	        this.searchIndexEnabled = source["searchIndexEnabled"];
 	        this.searchIndexAsked = source["searchIndexAsked"];
+	        this.onboardingDone = source["onboardingDone"];
 	        this.checkUpdates = source["checkUpdates"];
 	        this.skippedUpdateVersion = source["skippedUpdateVersion"];
 	        this.syncCreateMissing = source["syncCreateMissing"];

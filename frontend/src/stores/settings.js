@@ -54,6 +54,10 @@ export function applyAnimations(s) {
   document.documentElement.toggleAttribute('data-no-anim', s?.animations === false);
 }
 
+// Light themes: choosing one from a dark theme shows the "flashbang" joke
+// warning first (Settings, first steps window).
+export const LIGHT_THEMES = ['light', 'glass-light', 'relief-light'];
+
 export function applyTheme(t) {
   document.documentElement.setAttribute('data-theme', t);
 }

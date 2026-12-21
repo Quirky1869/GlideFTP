@@ -2197,3 +2197,51 @@ Sites window), and the focus goes back to where it was when it closes,
 unless it already moved on (password prompt opened by Keep).
 
 ---
+
+#184
+Title: [Feature] "First steps" window at the very first launch
+Labels: enhancement, ui
+Version fixed: v1.8.2
+Description:
+A new user starts with the defaults (English, dark theme, animations on,
+search index off) without knowing they can be changed. A small window at
+the very first launch should help with the first choices: the language
+first, the theme (with the light theme joke warning), the interface
+animations (they use a little more resources) and the search index (short
+text + a details button), in 3 steps at most, each with a "Skip, keep the
+default" button. Never shown after an update.
+
+Solution (closing comment):
+Done in v1.8.2.
+
+Onboarding.svelte, mounted by App.svelte when the setting onboardingDone
+is false (z-index 4850, jellyZoom like every popup, step contents pop with
+jellyZoom too): step 1 language (one bilingual line, English / Français
+with the sliding pill, applied at once), step 2 appearance (ThemeSelect +
+animations Yes / No and a note on resources), step 3 search index (Turn on
+/ Don't turn on, "Details" opens SearchIndexModal in info mode, "you can
+change all of this later in the Settings"). Every choice is saved at once
+(saveSettings). Footer: "Skip, keep the default" (puts that step's
+defaults back: en / dark + animations on / index off, then goes on),
+Back, Next / Finish. Finish saves onboardingDone + searchIndexAsked, so
+the old first-launch search index popup is not shown on top of it (it is
+still shown to an existing user who never answered it). Light theme from
+a dark one: the "flashbang" joke warning, moved into FlashbangConfirm.svelte
+(shared with Settings, zIndex prop) and LIGHT_THEMES into
+stores/settings.js; ThemeSelect got a zIndex prop for its list. The theme list (Settings too) marks
+Dark with a small "default" tag next to its name.
+In the glass themes the theme list opened far from its button: the
+window's backdrop-filter makes it the reference of position: fixed (same
+as a transform). ThemeSelect now measures where the list really landed
+and shifts it back under the button. The focus
+never leaves the window for the app behind it (focusin listener, focus
+put back after the warning / details close: before, Tab then Enter
+reached the shortcuts button behind it); each step focuses its chosen
+option. App's global shortcuts are off while it is shown.
+First launch only (internal/settings Load): a settings file without the
+onboardingDone key comes from an older version and counts as done, so an
+update never shows it; no settings file but a sites.json = already used
+too; ImportSettings always keeps it done. .ob-box added to the glass
+floating surfaces list (style.css) and the Argile popup list.
+
+---

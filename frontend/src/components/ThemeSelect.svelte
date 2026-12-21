@@ -11,6 +11,8 @@
 
   export let value = 'dark';
   export let onPick = () => {};
+  // Layer of the list (fixed position): above the window it is shown in
+  export let zIndex = 800;
 
   const THEMES = [
     { id: 'dark', label: 'themeDark', desc: 'themeDarkDesc' },
@@ -36,6 +38,15 @@
     highlighted = Math.max(0, THEMES.findIndex(th => th.id === value));
     open = true;
     await tick();
+    // A parent with backdrop-filter / transform (glass themes: the first
+    // steps window, #184) becomes the reference of position: fixed, so the
+    // list landed offset: measure where it really is and shift it back.
+    if (menu) {
+      const m = menu.getBoundingClientRect();
+      const dx = (window.innerWidth - pos.right) - m.right;
+      const dy = pos.top - m.top;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) pos = { top: pos.top + dy, right: pos.right - dx };
+    }
     menu?.querySelectorAll('.theme-opt')[highlighted]?.focus();
   }
 
@@ -93,7 +104,7 @@
       class="theme-menu"
       role="listbox"
       bind:this={menu}
-      style="top: {pos.top}px; right: {pos.right}px"
+      style="top: {pos.top}px; right: {pos.right}px; z-index: {zIndex}"
       in:unroll={{ enabled: $animationsOn, duration: 260 }}
       out:unroll={{ enabled: $animationsOn, duration: 200 }}
     >
@@ -110,7 +121,7 @@
         >
           <span class="swatch big sw-{th.id}" aria-hidden="true"></span>
           <span class="opt-text">
-            <span class="opt-name">{$t(th.label)}</span>
+            <span class="opt-name">{$t(th.label)}{#if th.id === 'dark'}<span class="opt-default">{$t('themeDefaultTag')}</span>{/if}</span>
             <span class="opt-desc">{$t(th.desc)}</span>
           </span>
           {#if th.id === value}
@@ -219,6 +230,16 @@
 .theme-opt:focus-visible { outline: 1px solid var(--accent); outline-offset: -1px; }
 .opt-text { flex: 1; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .opt-name { font-size: 13px; font-weight: 600; }
+.opt-default {
+  margin-left: 6px;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 1px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+  vertical-align: 1px;
+}
 .opt-desc { font-size: 11.5px; color: var(--text-muted); }
 .check { width: 16px; height: 16px; color: var(--accent); flex-shrink: 0; }
 </style>
