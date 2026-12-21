@@ -4,7 +4,7 @@
   import { t, locale } from '../i18n/index.js';
   import SettingRow from './SettingRow.svelte';
   import HintButton from './HintButton.svelte';
-  import { settings, saveSettings, gradientAngle, animationsOn } from '../stores/settings.js';
+  import { settings, saveSettings, gradientAngle, animationsOn, DEFAULT_ACCENT, DEFAULT_ACCENT_2, DEFAULT_GRADIENT_ANGLE } from '../stores/settings.js';
   import { BrowseLocalDir, ExportSettings, ImportSettings, GetSearchIndexInfo, ClearSearchIndex, ChooseCustomSound, InstallCustomSound, RemoveCustomSound, GetAppVersion, GetLocalPlaces } from '../../wailsjs/go/main/App.js';
   import SearchIndexModal from './SearchIndexModal.svelte';
   import { formatBytes } from '../stores/transfers.js';
@@ -607,6 +607,16 @@
     playNotificationSound(form.notificationSound, soundVolume(), soundSegment());
   }
 
+  // Accent colour ↺ (v1.8.2 #175): back to the default plain blue - colour,
+  // second colour, gradient off and its angle together.
+  $: accentChanged = (form.accentColor || DEFAULT_ACCENT).toLowerCase() !== DEFAULT_ACCENT.toLowerCase()
+    || !!form.accentGradient
+    || (form.accentColor2 || DEFAULT_ACCENT_2).toLowerCase() !== DEFAULT_ACCENT_2.toLowerCase()
+    || gradientAngle(form.accentGradientAngle) !== DEFAULT_GRADIENT_ANGLE;
+  function resetAccent() {
+    form = { ...form, accentColor: DEFAULT_ACCENT, accentGradient: false, accentColor2: DEFAULT_ACCENT_2, accentGradientAngle: DEFAULT_GRADIENT_ANGLE };
+  }
+
   function resetSetting(key) {
     if (key in DEFAULTS) form = { ...form, [key]: DEFAULTS[key] };
     if (key === 'notificationVolume') form = { ...form, notificationMuted: false };
@@ -670,7 +680,7 @@
             </button>
           </div>
         </SettingRow>
-        <SettingRow label="accentColor" hint={false}>
+        <SettingRow label="accentColor" hint={false} changed={accentChanged} onReset={resetAccent}>
           <div class="color-row">
             {#if form.accentGradient}
               <div class="color-swatch" style="background: linear-gradient({gradientAngle(form.accentGradientAngle)}deg, {form.accentColor || '#5B8AF5'}, {form.accentColor2 || '#C15BF5'})"></div>

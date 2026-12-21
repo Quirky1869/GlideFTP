@@ -1922,3 +1922,23 @@ GlideFTP was closed: ScheduleOverdueModal at the next launch, "Start now"
 or "Later" (schedule dropped, transfers stay paused).
 
 ---
+
+#175
+Title: [UX] Reset the accent colour in Settings
+Labels: enhancement, settings
+Version fixed: v1.8.2
+Description:
+Every setting row has a ↺ button to go back to its default value, except
+the accent colour: getting the default blue back meant opening the colour
+picker.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+SettingsPanel.svelte: the "Colour" row gets the ↺ like the others
+(SettingRow changed / onReset). It shows as soon as the colour, the
+gradient, its second colour or its angle differs from the default, and
+puts all four back at once (#5B8AF5, gradient off, #C15BF5, 135°); saved
+and applied right away like any setting.
+
+---
