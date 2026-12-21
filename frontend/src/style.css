@@ -272,6 +272,43 @@ html[data-theme="glass-light"] body {
   background-attachment: fixed;
 }
 
+/* Hold Delete (v1.8.1 #162) + animations (v1.8.2 #168): the rows under the
+   red bar tremble more and more until the end of the hold, then
+   utils/explode.js makes them blow up. Global: list rows (FileBrowser) and
+   tree rows (TreeView) alike. Off with the animations setting. */
+html:not([data-no-anim]) .hold-delete {
+  animation: hold-shake var(--hold-ms, 2000ms) linear forwards;
+}
+@keyframes hold-shake {
+  0.0% { transform: translate(0, 0) rotate(0); }
+  3.8% { transform: translate(0.26px, 0.00px) rotate(-0.00deg); }
+  7.7% { transform: translate(-0.29px, -0.00px) rotate(0.00deg); }
+  11.5% { transform: translate(0.33px, -0.01px) rotate(-0.00deg); }
+  15.4% { transform: translate(-0.38px, 0.01px) rotate(0.01deg); }
+  19.2% { transform: translate(0.44px, 0.02px) rotate(-0.01deg); }
+  23.1% { transform: translate(-0.50px, -0.03px) rotate(0.02deg); }
+  26.9% { transform: translate(0.57px, -0.04px) rotate(-0.03deg); }
+  30.8% { transform: translate(-0.64px, 0.06px) rotate(0.03deg); }
+  34.6% { transform: translate(0.73px, 0.07px) rotate(-0.04deg); }
+  38.5% { transform: translate(-0.81px, -0.09px) rotate(0.05deg); }
+  42.3% { transform: translate(0.91px, -0.11px) rotate(-0.06deg); }
+  46.2% { transform: translate(-1.00px, 0.13px) rotate(0.07deg); }
+  50.0% { transform: translate(1.11px, 0.15px) rotate(-0.09deg); }
+  53.8% { transform: translate(-1.22px, -0.17px) rotate(0.10deg); }
+  57.7% { transform: translate(1.33px, -0.20px) rotate(-0.12deg); }
+  61.5% { transform: translate(-1.45px, 0.23px) rotate(0.13deg); }
+  65.4% { transform: translate(1.57px, 0.26px) rotate(-0.15deg); }
+  69.2% { transform: translate(-1.69px, -0.29px) rotate(0.17deg); }
+  73.1% { transform: translate(1.82px, -0.32px) rotate(-0.19deg); }
+  76.9% { transform: translate(-1.96px, 0.36px) rotate(0.21deg); }
+  80.8% { transform: translate(2.10px, 0.39px) rotate(-0.23deg); }
+  84.6% { transform: translate(-2.24px, -0.43px) rotate(0.25deg); }
+  88.5% { transform: translate(2.39px, -0.47px) rotate(-0.27deg); }
+  92.3% { transform: translate(-2.54px, 0.51px) rotate(0.30deg); }
+  96.2% { transform: translate(2.69px, 0.55px) rotate(-0.32deg); }
+  100.0% { transform: translate(0, 0) rotate(0); }
+}
+
 ::-webkit-scrollbar { width: 6px; height: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }

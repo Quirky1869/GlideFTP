@@ -3,7 +3,8 @@
   import { get } from 'svelte/store';
   import { t, locale } from '../i18n/index.js';
   import { formatBytes } from '../stores/transfers.js';
-  import { settings } from '../stores/settings.js';
+  import { settings, animationsOn } from '../stores/settings.js';
+  import { explodeRects } from '../utils/explode.js';
   import { QueueUpload, QueueDownload, QueueUploadResume, QueueDownloadResume, QueueUploadDir, QueueDownloadDir, LocalListDir, RemoteListDir, ExpandLocalPath, GetLocalPlaces, LocalCreateFile, RemoteCreateFile, DirSize, CancelDirSizes, LocalPathsInfo } from '../../wailsjs/go/main/App.js';
   import { EventsOn } from '../../wailsjs/runtime/runtime.js';
   import { queueVisible } from '../stores/transfers.js';
@@ -336,6 +337,11 @@
 
   // Held to the end: the usual Delete (dialog or direct, per confirmOnDelete).
   function finishHoldDelete() {
+    // The bar is full: the rows blow up (v1.8.2 #168), animations on only.
+    // Their position is read before the bar (and the shake) goes away.
+    if (get(animationsOn) && panelEl) {
+      explodeRects([...panelEl.querySelectorAll('.hold-delete')].map(el => el.getBoundingClientRect()));
+    }
     const h = stopHoldDelete();
     if (h && !deleting && !confirmDeleteEntries) handleDelete(h.entries);
   }

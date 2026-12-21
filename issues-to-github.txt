@@ -1608,7 +1608,7 @@ masking, quiet logs); checked against a real FTP server.
 ---
 
 #168
-Title: [UX] Interface animations (transfer queue, windows, Settings, switches, tabs)
+Title: [UX] Interface animations (transfer queue, windows, Settings, switches, tabs, hold Delete)
 Labels: enhancement, ui
 Version fixed: v1.8.2
 Description:
@@ -1701,6 +1701,13 @@ stores/settings.js. All use `|global` (mounted by App's {#if}). Setting off =
 duration 0, shown / hidden at once as before. Other animations will use
 the same setting.
 
+Hold Delete (when that option is on): the rows under the red bar tremble
+more and more until the end of the hold (global keyframes hold-shake in
+style.css, over --hold-ms, list / search results / tree rows), then blow
+up (utils/explode.js explodeRects: a red flash on each row and 12 sparks
+flying out, in a fixed layer above everything so it plays even when the
+rows are deleted at once, Web Animations API, 15 rows at most, removed
+after the animation). Off with the animations setting.
 ---
 
 #169
