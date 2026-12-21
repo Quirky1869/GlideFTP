@@ -1949,3 +1949,36 @@ puts all four back at once (#5B8AF5, gradient off, #C15BF5, 135°); saved
 and applied right away like any setting.
 
 ---
+
+#176
+Title: [UX] Site manager: stay in the edit view when clicking another site
+Labels: enhancement, ui
+Version fixed: v1.8.2
+Description:
+In "Manage sites", after clicking a site then "Edit site", clicking
+another site in the list closed the edit form and went back to the site
+view (Connect / Edit site / Delete site): editing several sites one after
+the other meant clicking "Edit site" again each time.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+SiteManager.svelte selectSite(): while a saved site is being edited,
+clicking another site opens that one in the edit form directly. Clicking
+the site already being edited does nothing (the typed changes are kept).
+Creating a new site keeps the old behaviour (clicking a site shows its
+view). The password eye and a pending delete confirmation are reset on
+each switch.
+On each switch the old form is wiped from top to bottom while the new
+one comes down in its place (utils/motion.js wipeDown, both forms in one
+grid cell, {#key selectedSite?.id}; follows the animations setting).
+"Edit site" pops the form from the centre again (the key block had
+turned that animation off), and Close / Save now close it with a small
+effect: the form is cut by an invisible circle the size of the right
+pane, which shrinks to a point together with the content, ends with a
+discreet "poof" (ring + a few accent dots, utils/explode.js poofAt),
+then the next view appears (Web Animations API, nothing overlaps and the
+window keeps its size meanwhile; a click on another site or "New site"
+during the effect cancels it).
+
+---

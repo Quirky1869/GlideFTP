@@ -49,3 +49,36 @@ export function explodeRects(rects) {
   }
   setTimeout(() => layer.remove(), Math.max(longest, 400) + 60);
 }
+
+// Discreet "magic poof" (v1.8.2 #176, site manager edit form closing): a
+// thin ring and a few small accent dots puffing out from one point, then
+// fading. Kept faint on purpose (user's request: the first version, bright
+// ring + glow, was too visible). Same fixed layer approach as explodeRects.
+export function poofAt(x, y) {
+  const layer = document.createElement('div');
+  layer.style.cssText = 'position:fixed;inset:0;pointer-events:none;z-index:6000;overflow:hidden';
+  document.body.appendChild(layer);
+
+  const ring = document.createElement('div');
+  ring.style.cssText = `position:absolute;left:${x - 6}px;top:${y - 6}px;width:12px;height:12px;border-radius:50%;border:1px solid var(--accent);`;
+  layer.appendChild(ring);
+  ring.animate([
+    { transform: 'scale(0.4)', opacity: 0.3 },
+    { transform: 'scale(2.6)', opacity: 0 },
+  ], { duration: 380, easing: 'cubic-bezier(0.2, 0.8, 0.3, 1)', fill: 'forwards' });
+
+  const DOTS = 7;
+  for (let i = 0; i < DOTS; i++) {
+    const d = document.createElement('div');
+    const size = 1.5 + Math.random() * 1.5;
+    d.style.cssText = `position:absolute;left:${x - size / 2}px;top:${y - size / 2}px;width:${size}px;height:${size}px;border-radius:50%;background:${i % 2 ? 'var(--accent)' : 'var(--accent-2)'};`;
+    layer.appendChild(d);
+    const angle = (i / DOTS) * Math.PI * 2 + Math.random() * 0.5;
+    const dist = 14 + Math.random() * 16;
+    d.animate([
+      { transform: 'translate(0, 0) scale(1)', opacity: 0.4 },
+      { transform: `translate(${Math.cos(angle) * dist}px, ${Math.sin(angle) * dist - 4}px) scale(0.4)`, opacity: 0 },
+    ], { duration: 420 + Math.random() * 120, easing: 'cubic-bezier(0.15, 0.7, 0.4, 1)', fill: 'forwards' });
+  }
+  setTimeout(() => layer.remove(), 620);
+}

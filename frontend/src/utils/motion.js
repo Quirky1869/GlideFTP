@@ -151,3 +151,21 @@ export function unroll(node, { enabled = true, duration = 260 } = {}) {
     },
   };
 }
+
+// Svelte transition: a top-to-bottom wipe (clip-path, no layout change).
+// Entering = revealed from its top edge down; leaving (`leave: true`) =
+// erased from its top edge down. With the same duration on two elements
+// stacked in one place, the edge of the leaving one and of the entering one
+// move together: the new one replaces the old from top to bottom
+// (site manager, another site picked while editing, v1.8.2 #176).
+export function wipeDown(node, { enabled = true, duration = 420, leave = false } = {}) {
+  return {
+    duration: enabled ? duration : 0,
+    css: (t) => {
+      const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2; // cubic in-out
+      return leave
+        ? `clip-path: inset(${(1 - e) * 100}% 0 0 0);`
+        : `clip-path: inset(0 0 ${(1 - e) * 100}% 0);`;
+    },
+  };
+}

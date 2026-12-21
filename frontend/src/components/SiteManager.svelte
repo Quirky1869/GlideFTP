@@ -5,7 +5,8 @@
   import { connectBySite, connectBySiteWithPassword, addConnection, connections, connectionStatus, refreshRemote } from '../stores/connection.js';
   import { settings, ftpDefaultPort, defaultPortFor } from '../stores/settings.js';
   import { trapFocus } from '../utils/focusTrap.js';
-  import { jellyZoom, jellyRise, slidingPill } from '../utils/motion.js';
+  import { jellyZoom, jellyRise, slidingPill, wipeDown } from '../utils/motion.js';
+  import { poofAt } from '../utils/explode.js';
   import { animationsOn } from '../stores/settings.js';
   import { notify } from '../stores/notify.js';
 
@@ -217,10 +218,72 @@
     form = { ...form, authType: a, protocol, port };
   }
 
+  // While a saved site is being edited, clicking another site opens it in the
+  // edit view too (v1.8.2 #176); clicking the same site keeps the typed
+  // changes. A new site being created still goes back to the site view.
   function selectSite(s) {
+    const stayInEdit = editMode && !!selectedSite;
+    if (stayInEdit && selectedSite.id === s.id) return;
+    stopCloseAnim();
+    swapAnim = stayInEdit;
     selectedSite = s;
     form = { ...s };
-    editMode = false;
+    editMode = stayInEdit;
+    showFormPwd = false;
+    confirmDeleteId = null;
+  }
+
+  // Edit form animations: opening the form = jellyZoom like the other views;
+  // another site picked while editing = the old form is wiped from top to
+  // bottom while the new one comes down in its place (#176, user's request).
+  let swapAnim = false;
+  $: if (!editMode) swapAnim = false;
+  function formIn(node) {
+    return swapAnim ? wipeDown(node, { enabled: $animationsOn }) : { duration: 0 };
+  }
+  function formOut(node) {
+    return swapAnim ? wipeDown(node, { enabled: $animationsOn, leave: true }) : { duration: 0 };
+  }
+  // Close / Save (#176, user's design): the form is cut by an invisible
+  // circle the size of the right pane, which shrinks together with the
+  // content to a point, then a small "magic poof"; only then the next view
+  // appears (no overlap, the window keeps its size during the animation).
+  let formSwapEl;
+  let closingAnim = null;
+  function closeEditForm(after) {
+    stopCloseAnim();
+    const detail = formSwapEl?.closest('.site-detail');
+    if (!$animationsOn || !formSwapEl || !detail) { after(); return; }
+    const d = detail.getBoundingClientRect();
+    const f = formSwapEl.getBoundingClientRect();
+    const cx = d.left + d.width / 2, cy = d.top + d.height / 2;
+    const ox = cx - f.left, oy = cy - f.top; // centre, in the form's own box
+    const rFull = Math.hypot(d.width, d.height) / 2;
+    const rCircle = Math.min(d.width, d.height) / 2;
+    const at = `at ${ox}px ${oy}px`;
+    const anim = formSwapEl.animate([
+      { clipPath: `circle(${rFull}px ${at})`, transform: 'scale(1)', offset: 0 },
+      { clipPath: `circle(${rCircle}px ${at})`, transform: 'scale(0.92)', offset: 0.18 },
+      { clipPath: `circle(0px ${at})`, transform: 'scale(0.15)', offset: 1 },
+    ], { duration: 460, easing: 'cubic-bezier(0.55, 0, 0.75, 0.4)', fill: 'forwards' });
+    formSwapEl.style.transformOrigin = `${ox}px ${oy}px`;
+    closingAnim = anim;
+    anim.onfinish = () => {
+      if (closingAnim !== anim) return;
+      closingAnim = null;
+      poofAt(cx, cy);
+      after();
+    };
+  }
+  // A click elsewhere during the animation (another site, new site) wins.
+  function stopCloseAnim() {
+    if (!closingAnim) return;
+    const a = closingAnim;
+    closingAnim = null;
+    a.cancel();
+  }
+  function closeForm() {
+    closeEditForm(() => { editMode = false; form = emptyForm(); selectedSite = null; });
   }
 
   function toggleReorderMode() {
@@ -267,6 +330,7 @@
   }
 
   function newSite() {
+    stopCloseAnim();
     selectedSite = null;
     form = emptyForm();
     editMode = true;
@@ -291,9 +355,7 @@
       await CreateSite(toSave);
     }
     await loadSites();
-    editMode = false;
-    selectedSite = null;
-    form = emptyForm();
+    closeForm();
   }
 
   async function deleteSite(id) {
@@ -458,6 +520,7 @@
 
   function openExportDialog() {
     // First enter selection mode (all sites pre-selected)
+    stopCloseAnim();
     editMode = false;
     selectedSite = null;
     reorderMode = false;
@@ -705,7 +768,11 @@
              the new view pops from the centre like the window (v1.8.2 #168);
              |local = not when the whole window opens, no outro (no overlap). -->
         {#if editMode}
-          <div class="form" in:jellyZoom|local={{ enabled: $animationsOn, duration: 560 }}>
+          <!-- Another site picked while editing (#176): the old form and the
+               new one share one grid cell while one replaces the other. -->
+          <div class="form-swap" bind:this={formSwapEl} in:jellyZoom|local={{ enabled: $animationsOn, duration: 560 }}>
+          {#key selectedSite?.id}
+          <div class="form" in:formIn|local out:formOut|local>
             <div class="form-row">
               <label>{$t('siteName')}</label>
               <input type="text" bind:value={form.name} placeholder="Mon serveur FTP" on:contextmenu={(e) => handleCtxMenu(e, 'name')} />
@@ -828,11 +895,13 @@
 
             <div class="form-actions">
               <button class="btn-primary" on:click={saveSite}>{$t('save')}</button>
-              <button class="btn-secondary" on:click={() => { editMode = false; form = emptyForm(); selectedSite = null; }}>{$t('close')}</button>
+              <button class="btn-secondary" on:click={closeForm}>{$t('close')}</button>
               {#if selectedSite}
                 <button class="btn-secondary" style="margin-left: auto;" on:click={duplicateSite}>{$t('duplicateSite')}</button>
               {/if}
             </div>
+          </div>
+          {/key}
           </div>
 
         {:else if selectedSite}
@@ -1364,6 +1433,8 @@
 .site-detail { flex: 1; overflow-y: auto; padding: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 
 .form { display: flex; flex-direction: column; gap: 12px; }
+.form-swap { display: grid; }
+.form-swap > .form { grid-area: 1 / 1; }
 
 .form-row { display: flex; flex-direction: column; gap: 4px; }
 
