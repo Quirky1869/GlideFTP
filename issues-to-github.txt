@@ -2053,3 +2053,76 @@ block: there, its closing animation kept the field on screen for 200 ms
 next to the path shown again, and the panel header grew then shrank back.
 
 ---
+
+#180
+Title: [Feature] "Night clay" and "Day clay" themes (embossed look)
+Labels: enhancement, ui, theme
+Version fixed: v1.8.2
+Description:
+Add two themes with an embossed (neumorphism) look, one dark and one
+light, from sample images: surfaces the same colour as the background,
+standing out only by a dark shadow on the bottom-right and a light one on
+the top-left; fields, the selected item and the active tab pressed in.
+
+Solution (closing comment):
+Done in v1.8.2.
+
+New file frontend/src/theme-relief.css (imported in main.js), theme ids
+`relief` (« Argile nuit » / Night clay) and `relief-light` (« Argile
+jour » / Day clay), added to ThemeSelect with their swatch, i18n labels
+and descriptions; Day clay is in SettingsPanel's LIGHT_THEMES (the
+flashbang joke). Every rule uses html:is([data-theme="relief"],
+[data-theme="relief-light"]) and reads the --relief-* vars (two shadow
+colours, raised / small / large / floating / pressed shadows, switch knob,
+row line), so each variant only defines its colours. Overrides use
+!important because Svelte repeats a component's class hash.
+
+What changes in these themes:
+- top bar, file panels and transfer queue = raised rounded blocks with a
+  gap between them (the splitter and the queue resize handle become that
+  gap: the whole gap above the queue grabs the mouse to resize it, a thin
+  accent line in its middle on hover);
+- path bar, fields, steppers, drop-down lists (native GTK look turned off,
+  arrow drawn by the app), password field + eye = pressed in;
+- buttons raised, pressed in while clicked; switches with a pressed-in
+  track; Settings cards and sub-tabs, theme / language groups;
+- Sites window: no separator lines, raised "New site" / reorder buttons,
+  the selected site = raised block, the detail side = a hollow, FTP / SFTP
+  = pressed-in track with the raised pill;
+- transfer queue: tabs in a pressed-in track with a raised active tab,
+  each transfer a small raised card, the × of a finished one next to its
+  status; the command log text is unchanged (easier to read an error);
+- schedule panel (⏰): quick times and Today / Tomorrow raised, the chosen
+  one pressed in with accent text, radio dots = small hollows, raised
+  Cancel / Schedule; the queue's right-click menu (when the queue is
+  finished) the same way: check boxes and radio dots = small hollows with
+  an accent tick / centre;
+- colour picker: empty recent places = small hollows;
+- file rows: separators nearly invisible, hovered / selected row rounded.
+The file is organised in numbered rounds ([R2-1]...) so one change can be
+removed on its own.
+
+---
+
+#181
+Title: [Bug] Queue menu check boxes close the menu before the tick shows
+Labels: bug, ui
+Version fixed: v1.8.2
+Description:
+Right-click on the transfer queue, then tick "Show a notification" or
+"Play a sound": the menu closes at once and the tick is never seen, so
+there is no way to know the click worked without opening the menu again.
+
+Solution (closing comment):
+Fixed in v1.8.2.
+
+TransferQueue.svelte's toggleOnce() updated queueDoneOnce then called
+closeQdMenu() in the same click; the menu's {#if} block started its
+closing animation and Svelte no longer updates a block that is closing,
+so the box never showed its new state. A check box now keeps the menu
+open (usual behaviour of check boxes in a menu): the tick shows at once
+and both boxes can be ticked in a row. The actions (one choice: nothing /
+quit / shut down / command) and "Schedule the start..." still close it; a
+click outside or Escape closes it as before.
+
+---

@@ -537,7 +537,7 @@
   // Light themes (Light, Light glass): a (joke) warning first - "flashbang
   // mode" - only when coming from a dark one (Dark, Glass). confirmFlashbang
   // = the light theme asked for, false = no warning shown.
-  const LIGHT_THEMES = ['light', 'glass-light'];
+  const LIGHT_THEMES = ['light', 'glass-light', 'relief-light'];
   let confirmFlashbang = false;
   function pickTheme(theme) {
     if (form.theme === theme) return;

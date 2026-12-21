@@ -1,4 +1,4 @@
-/* ── Relief theme, dark (v1.8.2 #180) ────────────────────────────────────
+/* ── Relief theme « Argile nuit » / « Argile jour » (v1.8.2 #180) ────────────────────────────────────
    Soft embossed look: every surface has the same colour as the background
    and stands out only by its two shadows (dark bottom-right, light top-left);
    fields, the selected row and the active tab are pressed in (inset
@@ -53,123 +53,176 @@
   /* pressed in */
   --relief-in:      inset 3px 3px 7px var(--relief-dark), inset -3px -3px 6px var(--relief-light);
   --relief-in-sm:   inset 2px 2px 4px var(--relief-dark), inset -2px -2px 4px var(--relief-light);
+  --relief-knob:     #E6E8EE;
+  --relief-row-line: rgba(255, 255, 255, 0.025);
 
   color-scheme: dark;
 }
 
+/* ── Relief theme, light « Argile jour » (v1.8.2 #180) ──────────────────
+   Same rules as the dark one (every selector below covers both), only the
+   colours and the two lights change: pale grey surface, white light on the
+   top-left, blue-grey shade on the bottom-right. */
+[data-theme="relief-light"] {
+  --bg-primary:      #E4E6EB;
+  --bg-secondary:    #E4E6EB;
+  --bg-input:        #E0E2E7;
+  --bg-hover:        #DCDFE5;
+  --bg-button:       #E4E6EB;
+  --bg-button-hover: #E9EBEF;
+
+  --text-primary:   #1F222B;
+  --text-secondary: #4A4F5E;
+  --text-muted:     #80869A;
+
+  --border:         #D2D5DD;
+  --border-subtle:  #DADDE3;
+
+  --accent:         #4472F0;
+  --accent-hover:   #2F5ADA;
+  --accent-subtle:  #D6E0FA;
+
+  --danger:         #D63B3B;
+  --danger-hover:   #BA2C2C;
+  --success:        #2E9E50;
+
+  --cmp-only:       #C99B08;
+  --cmp-only-bg:    rgba(240, 200, 40, 0.24);
+  --cmp-newer:      #2A9449;
+  --cmp-newer-bg:   rgba(60, 180, 90, 0.18);
+  --cmp-size:       #CC3229;
+  --cmp-size-bg:    rgba(220, 60, 50, 0.15);
+
+  --bg-frame:       var(--bg-secondary);
+  --bg-opaque:      var(--bg-primary);
+
+  --relief-dark:    #B9BEC9;
+  --relief-light:   #FFFFFF;
+  --relief-out:     7px 7px 16px var(--relief-dark), -6px -6px 14px var(--relief-light);
+  --relief-out-sm:  3px 3px 7px var(--relief-dark), -3px -3px 6px var(--relief-light);
+  --relief-float:   10px 12px 30px rgba(90, 100, 125, 0.40), -6px -6px 16px var(--relief-light);
+  --relief-in:      inset 3px 3px 7px var(--relief-dark), inset -3px -3px 6px var(--relief-light);
+  --relief-in-sm:   inset 2px 2px 4px var(--relief-dark), inset -2px -2px 4px var(--relief-light);
+  --relief-out-lg:  10px 10px 24px #B1B6C2, -8px -8px 20px #FFFFFF;
+  --relief-knob:     #FFFFFF;
+  --relief-row-line: rgba(30, 40, 70, 0.05);
+
+  color-scheme: light;
+}
+
 /* ── Layout: the panels float as raised blocks on the background ──────── */
-html[data-theme="relief"] .topbar {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .topbar {
   margin: 10px 14px 0;
   border: none !important;
   border-radius: 14px;
   box-shadow: var(--relief-out);
 }
-html[data-theme="relief"] .topbar-btn {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .topbar-btn {
   border-radius: 9px !important;
 }
-html[data-theme="relief"] .topbar-btn:hover,
-html[data-theme="relief"] .topbar-btn.active {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .topbar-btn:hover,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .topbar-btn.active {
   background: var(--bg-primary) !important;
   box-shadow: var(--relief-out-sm);
 }
-html[data-theme="relief"] .topbar-btn:active {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .topbar-btn:active {
   box-shadow: var(--relief-in-sm);
 }
 
-html[data-theme="relief"] .conn-tabs {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .conn-tabs {
   height: auto !important;
   padding: 10px 14px 4px;
   gap: 10px;
   border: none !important;
   background: transparent !important;
 }
-html[data-theme="relief"] .conn-tab {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .conn-tab {
   height: 32px;
   border: none !important;
   border-radius: 10px;
   box-shadow: var(--relief-out-sm);
 }
-html[data-theme="relief"] .conn-tab.active {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .conn-tab.active {
   color: var(--accent) !important;
   box-shadow: var(--relief-in-sm);
 }
 
-html[data-theme="relief"] .dual-browser {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .dual-browser {
   padding: 14px 14px 12px;
 }
-html[data-theme="relief"] .browser-panel {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .browser-panel {
   border-radius: 16px;
   box-shadow: var(--relief-out);
 }
 /* the splitter = the gap between the two blocks; a thin accent line while
    it is hovered or dragged */
-html[data-theme="relief"] .browser-splitter {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .browser-splitter {
   width: 14px !important;
   background: transparent !important;
 }
-html[data-theme="relief"] .browser-splitter:hover,
-html[data-theme="relief"] .browser-splitter.active {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .browser-splitter:hover,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .browser-splitter.active {
   background: linear-gradient(to right, transparent 6px, var(--accent) 6px, var(--accent) 8px, transparent 8px) !important;
 }
 
-html[data-theme="relief"] .browser-header {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .browser-header {
   border-bottom: 1px solid var(--border-subtle) !important;
 }
-html[data-theme="relief"] .file-list-header {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .file-list-header {
   border-bottom: 1px solid var(--border-subtle) !important;
 }
-html[data-theme="relief"] .fav-block {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .fav-block {
   border-bottom: 1px solid var(--border-subtle) !important;
 }
-html[data-theme="relief"] .path-display {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .path-display {
   border-radius: 8px !important;
   padding: 4px 10px !important;
   box-shadow: var(--relief-in-sm);
 }
-html[data-theme="relief"] .icon-btn {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .icon-btn {
   border-radius: 8px !important;
 }
-html[data-theme="relief"] .icon-btn:hover {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .icon-btn:hover {
   background: var(--bg-primary) !important;
   box-shadow: var(--relief-out-sm);
 }
-html[data-theme="relief"] .icon-btn:active {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .icon-btn:active {
   box-shadow: var(--relief-in-sm);
 }
 /* selected row: pressed in (not on the comparison rows, whose inset left
    bar is a box-shadow too) */
-html[data-theme="relief"] .file-row.selected:not([class*="cmp-"]) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .file-row.selected:not([class*="cmp-"]) {
   box-shadow: var(--relief-in-sm);
   border-radius: 8px;
 }
 
 /* ── Transfer queue: a raised block under the panels ──────────────────── */
-html[data-theme="relief"] .queue-panel {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-panel {
   margin: 0 14px 14px;
   border: none !important;
   border-radius: 16px;
   box-shadow: var(--relief-out);
 }
-html[data-theme="relief"] .queue-header {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-header {
   border-bottom: 1px solid var(--border-subtle) !important;
 }
-html[data-theme="relief"] .progress-bar {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .progress-bar {
   height: 6px !important;
   border-radius: 3px !important;
   background: var(--bg-input) !important;
   box-shadow: var(--relief-in-sm);
 }
-html[data-theme="relief"] .progress-fill {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .progress-fill {
   border-radius: 3px;
 }
 
 /* ── Connection screen ─────────────────────────────────────────────────── */
-html[data-theme="relief"] .connect-card {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .connect-card {
   border: none !important;
   border-radius: 20px !important;
   box-shadow: var(--relief-out) !important;
 }
-html[data-theme="relief"] .connect-card.shadow-accent {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .connect-card.shadow-accent {
   box-shadow:
     var(--relief-out),
     10px 10px 26px var(--accent-glow),
@@ -177,64 +230,64 @@ html[data-theme="relief"] .connect-card.shadow-accent {
 }
 
 /* ── Settings ──────────────────────────────────────────────────────────── */
-html[data-theme="relief"] .settings-panel {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .settings-panel {
   border-left: none !important;
   box-shadow: -10px 0 30px rgba(0, 0, 0, 0.55), -2px 0 0 var(--relief-light) !important;
 }
-html[data-theme="relief"] .card {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .card {
   border: none !important;
   border-radius: 16px !important;
   box-shadow: var(--relief-out);
 }
-html[data-theme="relief"] .sub-tabs,
-html[data-theme="relief"] .toggle-group {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sub-tabs,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .toggle-group {
   border: none !important;
   border-radius: 12px !important;
   box-shadow: var(--relief-in);
 }
-html[data-theme="relief"] .toggle-group {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .toggle-group {
   padding: 4px;
 }
-html[data-theme="relief"] .toggle-btn {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .toggle-btn {
   border-color: transparent !important;
   background: transparent !important;
 }
-html[data-theme="relief"] .sub-tab-pill,
-html[data-theme="relief"] .toggle-pill {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sub-tab-pill,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .toggle-pill {
   border-radius: 9px !important;
   box-shadow: var(--relief-out-sm);
 }
 /* switches: pressed-in track, raised knob */
-html[data-theme="relief"] .sw {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sw {
   background: var(--bg-input) !important;
   box-shadow: var(--relief-in-sm);
 }
-html[data-theme="relief"] .sw.on {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sw.on {
   background: var(--accent-bg) !important;
   box-shadow: inset 2px 2px 4px rgba(0, 0, 0, 0.35), var(--relief-out-sm);
 }
-html[data-theme="relief"] .sw-knob {
-  background: #E6E8EE !important;
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sw-knob {
+  background: var(--relief-knob) !important;
   box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
 }
 
 /* ── Sites window ──────────────────────────────────────────────────────── */
-html[data-theme="relief"] .modal {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .modal {
   border: none !important;
   border-radius: 20px !important;
   box-shadow: var(--relief-float) !important;
 }
-html[data-theme="relief"] .site-pill,
-html[data-theme="relief"] .proto-pill {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-pill,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .proto-pill {
   box-shadow: var(--relief-out-sm);
 }
-html[data-theme="relief"] .proto-select {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .proto-select {
   border: none !important;
   box-shadow: var(--relief-in);
 }
 
 /* ── Buttons ───────────────────────────────────────────────────────────── */
-html[data-theme="relief"] :is(.btn-primary, .btn-secondary, .btn-danger,
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.btn-primary, .btn-secondary, .btn-danger,
   .btn-danger-outline, .btn-test, .btn-connect, .btn-quick, .small-btn,
   .browse-btn, .header-btn, .new-site-btn, .reorder-toggle-btn,
   .num-btn, .port-step-btn, .io-icon-btn, .sound-test-btn, .lock-now-btn,
@@ -244,7 +297,7 @@ html[data-theme="relief"] :is(.btn-primary, .btn-secondary, .btn-danger,
   box-shadow: var(--relief-out-sm) !important;
   transition: box-shadow 0.15s, background 0.12s, color 0.12s;
 }
-html[data-theme="relief"] :is(.btn-primary, .btn-secondary, .btn-danger,
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.btn-primary, .btn-secondary, .btn-danger,
   .btn-danger-outline, .btn-test, .btn-connect, .btn-quick, .small-btn,
   .browse-btn, .header-btn, .new-site-btn, .reorder-toggle-btn,
   .num-btn, .port-step-btn, .io-icon-btn, .sound-test-btn, .lock-now-btn,
@@ -252,7 +305,7 @@ html[data-theme="relief"] :is(.btn-primary, .btn-secondary, .btn-danger,
   .flash-yes, .flash-no, .sched-btn, .color-pick-btn):active:not(:disabled) {
   box-shadow: var(--relief-in-sm) !important;
 }
-html[data-theme="relief"] :is(.btn-primary, .btn-secondary, .btn-danger,
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.btn-primary, .btn-secondary, .btn-danger,
   .btn-danger-outline, .btn-test, .btn-connect, .btn-quick, .small-btn,
   .browse-btn, .header-btn, .new-site-btn, .reorder-toggle-btn,
   .num-btn, .port-step-btn, .io-icon-btn, .sound-test-btn, .lock-now-btn,
@@ -260,39 +313,39 @@ html[data-theme="relief"] :is(.btn-primary, .btn-secondary, .btn-danger,
   .flash-yes, .flash-no, .sched-btn, .color-pick-btn):disabled {
   box-shadow: none !important;
 }
-html[data-theme="relief"] .help-btn {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .help-btn {
   border-color: transparent;
   box-shadow: var(--relief-out-sm);
 }
 
 /* ── Fields: pressed into the surface ─────────────────────────────────── */
-html[data-theme="relief"] :is(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), select, textarea) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), select, textarea) {
   border-color: transparent !important;
   background-color: var(--bg-input) !important;
   box-shadow: var(--relief-in-sm);
 }
-html[data-theme="relief"] :is(input, select, textarea):focus {
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(input, select, textarea):focus {
   box-shadow: var(--relief-in-sm), 0 0 0 1px var(--accent);
 }
 /* steppers: the frame is pressed in, the field inside it stays flat */
-html[data-theme="relief"] :is(.num-input, .port-stepper) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-input, .port-stepper) {
   border-color: transparent !important;
   background: var(--bg-input) !important;
   box-shadow: var(--relief-in-sm);
 }
-html[data-theme="relief"] :is(.num-input, .port-stepper) input {
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-input, .port-stepper) input {
   background: transparent !important;
   box-shadow: none !important;
 }
 
 /* ── Floating surfaces: menus and popups get a deep raised shadow ─────── */
-html[data-theme="relief"] :is(.context-menu, .paste-ctx-menu, .qd-menu,
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.context-menu, .paste-ctx-menu, .qd-menu,
   .theme-menu, .path-autocomplete, .places, .hint-tip, .date-tip,
   .sched-panel, .cp-panel) {
   border-color: var(--border) !important;
   box-shadow: var(--relief-float) !important;
 }
-html[data-theme="relief"] :is(.confirm-box, .dc-box, .flash-box, .mp-box,
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.confirm-box, .dc-box, .flash-box, .mp-box,
   .notes-box, .notify-box, .of-box, .pv-box, .pwd-box, .qc-box, .qd-box,
   .sc-box, .sd-box, .si-box, .sm-box, .tg-box, .trim-box, .so-box,
   .quick-dialog) {
@@ -309,7 +362,7 @@ html[data-theme="relief"] :is(.confirm-box, .dc-box, .flash-box, .mp-box,
    instead of pressed in like the other fields - native look off, arrow
    drawn here. The connection bar's protocol list has its own arrow
    (.select-wrap) and is left alone. */
-html[data-theme="relief"] select:not(.select-wrap select) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) select:not(.select-wrap select) {
   -webkit-appearance: none !important;
   appearance: none !important;
   border-radius: 8px !important;
@@ -320,7 +373,7 @@ html[data-theme="relief"] select:not(.select-wrap select) {
   background-size: 14px 14px !important;
   cursor: pointer;
 }
-html[data-theme="relief"] select option {
+html:is([data-theme="relief"], [data-theme="relief-light"]) select option {
   background: var(--bg-secondary);
   color: var(--text-primary);
 }
@@ -329,62 +382,62 @@ html[data-theme="relief"] select option {
    the selected one = raised block (the sliding .site-pill follows the
    items, it is measured on them); "+ New site" and the reorder button =
    two raised buttons. */
-html[data-theme="relief"] .site-list {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-list {
   border-right: 1px solid var(--border-subtle) !important;
 }
-html[data-theme="relief"] .site-list-toolbar {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-list-toolbar {
   border-bottom: none !important;
   gap: 8px;
   padding: 10px 10px 6px;
 }
-html[data-theme="relief"] .site-list-toolbar .new-site-btn,
-html[data-theme="relief"] .reorder-toggle-btn {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-list-toolbar .new-site-btn,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .reorder-toggle-btn {
   border: none !important;
   border-radius: 10px !important;
   min-height: 34px;
 }
-html[data-theme="relief"] .new-site-btn { padding: 8px 12px !important; }
-html[data-theme="relief"] .reorder-toggle-btn.active {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .new-site-btn { padding: 8px 12px !important; }
+html:is([data-theme="relief"], [data-theme="relief-light"]) .reorder-toggle-btn.active {
   box-shadow: var(--relief-in-sm) !important;
 }
-html[data-theme="relief"] .site-items {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-items {
   padding: 6px 10px 10px;
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
-html[data-theme="relief"] .site-item {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-item {
   border-bottom: none !important;
   border-radius: 12px;
 }
-html[data-theme="relief"] .site-item:hover:not(.active) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-item:hover:not(.active) {
   background: var(--bg-hover) !important;
 }
-html[data-theme="relief"] .site-pill {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-pill {
   border-radius: 12px;
   background: var(--bg-secondary) !important;
   box-shadow: var(--relief-out-sm) !important;
 }
-html[data-theme="relief"] .site-item.active .site-name {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-item.active .site-name {
   color: var(--accent);
 }
-html[data-theme="relief"] .site-quick-connect {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-quick-connect {
   border-left: none !important;
   border-radius: 0 12px 12px 0;
 }
 
 /* [R2-3] Colour picker, empty "recent" places: small hollows instead of
    dashed frames. */
-html[data-theme="relief"] .history-swatch-empty {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .history-swatch-empty {
   border: none !important;
   opacity: 1 !important;
   box-shadow: var(--relief-in-sm);
 }
-html[data-theme="relief"] .history-swatch {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .history-swatch {
   border-color: transparent !important;
   box-shadow: var(--relief-out-sm);
 }
-html[data-theme="relief"] .history-swatch:hover {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .history-swatch:hover {
   border-color: var(--accent) !important;
 }
 
@@ -397,27 +450,27 @@ html[data-theme="relief"] .history-swatch:hover {
 [data-theme="relief"] {
   --relief-out-lg: 10px 10px 24px #0E0F12, -8px -8px 20px #2D3039;
 }
-html[data-theme="relief"] :is(.browser-panel, .topbar, .queue-panel) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.browser-panel, .topbar, .queue-panel) {
   box-shadow: var(--relief-out-lg) !important;
 }
-html[data-theme="relief"] .dual-browser {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .dual-browser {
   padding: 16px 18px 18px !important;
 }
-html[data-theme="relief"] .browser-splitter {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .browser-splitter {
   width: 22px !important;
 }
-html[data-theme="relief"] .browser-splitter:hover,
-html[data-theme="relief"] .browser-splitter.active {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .browser-splitter:hover,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .browser-splitter.active {
   background: linear-gradient(to right, transparent 10px, var(--accent) 10px, var(--accent) 12px, transparent 12px) !important;
 }
 
 /* [R3-2] File rows: the separator lines looked like the classic theme -
    barely visible now; hovered / selected rows are rounded. */
-html[data-theme="relief"] .file-row {
-  border-bottom-color: rgba(255, 255, 255, 0.025) !important;
+html:is([data-theme="relief"], [data-theme="relief-light"]) .file-row {
+  border-bottom-color: var(--relief-row-line) !important;
 }
-html[data-theme="relief"] .file-row:hover,
-html[data-theme="relief"] .file-row.selected {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .file-row:hover,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .file-row.selected {
   border-radius: 8px;
 }
 
@@ -428,15 +481,15 @@ html[data-theme="relief"] .file-row.selected {
 /* [R4-1] Sites window frame: no line under the header nor between the list
    and the detail; the detail side becomes a hollow the site view / form
    sits in. */
-html[data-theme="relief"] .modal-header {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .modal-header {
   border-bottom: none !important;
   padding-top: 16px !important;
   padding-bottom: 10px !important;
 }
-html[data-theme="relief"] .site-list {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-list {
   border-right: none !important;
 }
-html[data-theme="relief"] .site-detail {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-detail {
   margin: 4px 14px 14px 6px;
   border-radius: 16px;
   box-shadow: var(--relief-in);
@@ -445,31 +498,31 @@ html[data-theme="relief"] .site-detail {
 /* [R4-2] Sites form: FTP / SFTP = a pressed-in track with the raised accent
    pill (no frame around the inactive one); password field and its eye = one
    single hollow. */
-html[data-theme="relief"] .proto-select {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .proto-select {
   padding: 4px;
   border-radius: 10px !important;
 }
-html[data-theme="relief"] .proto-btn {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .proto-btn {
   border-color: transparent !important;
   background: transparent !important;
   border-radius: 7px !important;
 }
-html[data-theme="relief"] .proto-pill {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .proto-pill {
   border-radius: 7px !important;
 }
-html[data-theme="relief"] .pwd-input-wrap {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .pwd-input-wrap {
   border-color: transparent !important;
   border-radius: 8px !important;
   box-shadow: var(--relief-in-sm);
 }
-html[data-theme="relief"] .pwd-input-wrap:focus-within {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .pwd-input-wrap:focus-within {
   box-shadow: var(--relief-in-sm), 0 0 0 1px var(--accent);
 }
-html[data-theme="relief"] .pwd-input-wrap :is(input, .pwd-input) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .pwd-input-wrap :is(input, .pwd-input) {
   box-shadow: none !important;
   background: transparent !important;
 }
-html[data-theme="relief"] .pwd-input-wrap .eye-btn {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .pwd-input-wrap .eye-btn {
   border-left: none !important;
 }
 
@@ -482,26 +535,26 @@ html[data-theme="relief"] .pwd-input-wrap .eye-btn {
 /* [R5-1] Queue tabs: a pressed-in track (only as wide as the tabs), the
    active tab = raised block instead of the underline; the command log
    keeps its red text. */
-html[data-theme="relief"] .queue-header {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-header {
   border-bottom: none !important;
   padding-top: 10px !important;
   padding-bottom: 8px !important;
 }
-html[data-theme="relief"] .queue-panel .tabs {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-panel .tabs {
   flex: 0 1 auto !important;
   margin-right: auto;
   padding: 4px;
   border-radius: 11px;
   box-shadow: var(--relief-in-sm);
 }
-html[data-theme="relief"] .queue-panel .tab {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-panel .tab {
   position: relative;
   z-index: 1;
   border-bottom: none !important;
   border-radius: 8px !important;
   padding: 5px 12px !important;
 }
-html[data-theme="relief"] .queue-panel .tab-line {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-panel .tab-line {
   border-bottom: none !important;
   border-radius: 8px;
   background: var(--bg-secondary);
@@ -511,27 +564,27 @@ html[data-theme="relief"] .queue-panel .tab-line {
 /* [R5-2] Queue rows: each transfer = a small raised card with some space
    around, no separator lines; the × of a finished transfer sits at the top
    right next to its status instead of alone on a line below. */
-html[data-theme="relief"] .queue-panel .queue-body:not(.log-body) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-panel .queue-body:not(.log-body) {
   padding: 6px 14px 14px;
 }
-html[data-theme="relief"] .job-row {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .job-row {
   border-bottom: none !important;
   border-radius: 12px;
   margin-bottom: 10px;
   padding: 8px 14px !important;
   box-shadow: var(--relief-out-sm);
 }
-html[data-theme="relief"] .job-row:has(.remove-btn) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .job-row:has(.remove-btn) {
   position: relative;
   padding-right: 40px !important;
 }
-html[data-theme="relief"] .job-row:has(.remove-btn) .job-actions:not(:has(> :not(.remove-btn))) {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .job-row:has(.remove-btn) .job-actions:not(:has(> :not(.remove-btn))) {
   position: absolute;
   top: 6px;
   right: 8px;
   margin: 0 !important;
 }
-html[data-theme="relief"] .remove-btn {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .remove-btn {
   width: 22px;
   height: 22px;
   border-radius: 50%;
@@ -540,6 +593,142 @@ html[data-theme="relief"] .remove-btn {
   justify-content: center;
   padding: 0 !important;
 }
-html[data-theme="relief"] .remove-btn:hover {
+html:is([data-theme="relief"], [data-theme="relief-light"]) .remove-btn:hover {
   box-shadow: var(--relief-out-sm);
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Round 6 (2026-12-21, light variant « Argile jour »).
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* [R6-1] Queue resize handle: was a grey bar across the top of the raised
+   queue block (very visible in the light variant); now invisible, a thin
+   accent line while hovered or dragged, like the panels' splitter. */
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-resize-handle {
+  background: transparent !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-resize-handle:hover,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-resize-handle.active {
+  background: linear-gradient(var(--accent), var(--accent)) center / calc(100% - 40px) 2px no-repeat !important;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Round 7 (2026-12-21).
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* [R7-1] Queue resize handle in the gap between the file panels and the
+   queue block (user's request): the whole 18px gap above the block grabs
+   the mouse, the accent line is drawn in its middle. Taken out of the flow
+   (absolute, the queue panel is position: relative), so the block keeps
+   its own top edge. */
+html:is([data-theme="relief"], [data-theme="relief-light"]) .queue-resize-handle {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -18px;
+  height: 18px !important;
+  z-index: 5;
+  /* the line appears and goes at once, never animated (user's choice,
+     even with the interface animations on) */
+  transition: none !important;
+}
+
+/* [R7-2] Schedule panel (⏰ of the queue): quick times and Today /
+   Tomorrow = raised buttons, the chosen one pressed in with accent text;
+   radio dots = small hollows (the chosen one with an accent centre);
+   time field pressed in; Cancel / Schedule raised; the "scheduled for..."
+   line pressed in. */
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sched-panel {
+  border-radius: 16px !important;
+  padding: 14px !important;
+  gap: 10px !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.sp-chip, .sp-days button) {
+  border-color: transparent !important;
+  background: var(--bg-secondary) !important;
+  border-radius: 9px !important;
+  box-shadow: var(--relief-out-sm);
+  transition: box-shadow 0.15s, color 0.12s;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.sp-chip, .sp-days button):hover {
+  color: var(--text-primary) !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.sp-chip, .sp-days button).on {
+  color: var(--accent) !important;
+  font-weight: 600;
+  box-shadow: var(--relief-in-sm);
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sp-days {
+  gap: 8px !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sp-chips {
+  gap: 10px !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sp-time.bad {
+  box-shadow: var(--relief-in-sm), 0 0 0 1px var(--danger) !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sp-sep {
+  background: var(--border-subtle) !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sp-radio {
+  border-radius: 9px !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sp-dot {
+  width: 16px !important;
+  height: 16px !important;
+  border: none !important;
+  background: var(--bg-input);
+  box-shadow: var(--relief-in-sm);
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sp-dot.on {
+  background: radial-gradient(circle, var(--accent) 0 4px, var(--bg-input) 5px) !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.sp-cancel, .sp-primary, .sp-now) {
+  border-color: transparent !important;
+  border-radius: 9px !important;
+  box-shadow: var(--relief-out-sm);
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.sp-cancel, .sp-primary, .sp-now):active:not(:disabled) {
+  box-shadow: var(--relief-in-sm);
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sp-primary:disabled {
+  box-shadow: none;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .sp-current {
+  border-radius: 10px !important;
+  box-shadow: var(--relief-in-sm);
+}
+
+/* [R7-3] Queue right-click menu ("When the queue is finished"): same look
+   as the schedule panel - check boxes and radio dots = small hollows (a
+   ticked box = accent tick in its hollow, the chosen action = accent
+   centre), rounded items, soft separators. */
+html:is([data-theme="relief"], [data-theme="relief-light"]) .qd-menu {
+  border-radius: 16px !important;
+  padding: 8px !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .qd-item {
+  border-radius: 9px !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .qd-sep {
+  border-top-color: var(--border-subtle) !important;
+  margin: 6px 4px !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.qd-check, .qd-radio) {
+  width: 16px !important;
+  height: 16px !important;
+  border: none !important;
+  background: var(--bg-input) !important;
+  box-shadow: var(--relief-in-sm);
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .qd-check {
+  border-radius: 5px !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .qd-check.on::after {
+  left: 5px !important;
+  top: 2px !important;
+  border-color: var(--accent) !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .qd-radio.on {
+  background: radial-gradient(circle, var(--accent) 0 4px, var(--bg-input) 5px) !important;
 }

@@ -18,6 +18,7 @@
     { id: 'glass', label: 'themeGlass', desc: 'themeGlassDesc' },
     { id: 'glass-light', label: 'themeGlassLight', desc: 'themeGlassLightDesc' },
     { id: 'relief', label: 'themeRelief', desc: 'themeReliefDesc' },
+    { id: 'relief-light', label: 'themeReliefLight', desc: 'themeReliefLightDesc' },
   ];
 
   let open = false;
@@ -180,6 +181,11 @@
   background: #1E2025;
   border-color: transparent;
   box-shadow: inset 2px 2px 3px #2E313A, inset -2px -2px 4px #121317;
+}
+.sw-relief-light {
+  background: #E4E6EB;
+  border-color: transparent;
+  box-shadow: inset 2px 2px 3px #FFFFFF, inset -2px -2px 4px #B9BEC9;
 }
 
 .theme-menu {
