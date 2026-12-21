@@ -732,3 +732,49 @@ html:is([data-theme="relief"], [data-theme="relief-light"]) .qd-check.on::after 
 html:is([data-theme="relief"], [data-theme="relief-light"]) .qd-radio.on {
   background: radial-gradient(circle, var(--accent) 0 4px, var(--bg-input) 5px) !important;
 }
+
+/* ════════════════════════════════════════════════════════════════════════
+   Round 8 (2026-12-21).
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* [R8-1] Steppers (Settings, sound trimmer, connection port): the - / +
+   raised inside a pressed-in frame blurred together (mostly in the light
+   variant). Now no frame: - and + = two separate small raised square
+   buttons, the number = its own hollow between them. Replaces the
+   steppers part of round 1. */
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-input, .port-stepper) {
+  background: transparent !important;
+  box-shadow: none !important;
+  border-color: transparent !important;
+  overflow: visible !important;
+  gap: 8px;
+  align-items: center !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-btn, .port-step-btn) {
+  width: 30px !important;
+  min-width: 30px;
+  height: 30px !important;
+  padding: 0 !important;
+  border-radius: 9px !important;
+  background: var(--bg-secondary) !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-btn, .port-step-btn):hover:not(:disabled) {
+  color: var(--accent) !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .num-btn:active:not(:disabled) {
+  background: var(--bg-secondary) !important;
+  color: var(--accent) !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-input, .port-stepper) input {
+  height: 30px !important;
+  border: none !important;
+  border-radius: 8px !important;
+  background: var(--bg-input) !important;
+  box-shadow: var(--relief-in-sm) !important;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-input, .port-stepper) input:focus {
+  box-shadow: var(--relief-in-sm), 0 0 0 1px var(--accent) !important;
+}

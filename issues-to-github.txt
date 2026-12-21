@@ -2082,7 +2082,9 @@ What changes in these themes:
   gap between them (the splitter and the queue resize handle become that
   gap: the whole gap above the queue grabs the mouse to resize it, a thin
   accent line in its middle on hover);
-- path bar, fields, steppers, drop-down lists (native GTK look turned off,
+- steppers: - and + = two separate small raised buttons, the number = its
+  own hollow between them (no frame around the three);
+- path bar, fields, drop-down lists (native GTK look turned off,
   arrow drawn by the app), password field + eye = pressed in;
 - buttons raised, pressed in while clicked; switches with a pressed-in
   track; Settings cards and sub-tabs, theme / language groups;
@@ -2124,5 +2126,32 @@ open (usual behaviour of check boxes in a menu): the tick shows at once
 and both boxes can be ticked in a row. The actions (one choice: nothing /
 quit / shut down / command) and "Schedule the start..." still close it; a
 click outside or Escape closes it as before.
+
+---
+
+#182
+Title: [Feature] Keyboard shortcuts for the saved sites, the queue and the Settings
+Labels: enhancement, ui
+Version fixed: v1.8.2
+Description:
+The saved sites window, the transfer queue and the Settings panel could
+only be opened with the mouse (top bar buttons). Add a keyboard shortcut
+for each.
+
+Solution (closing comment):
+Done in v1.8.2.
+
+Ctrl+S = saved sites, Ctrl+J = transfer queue (the downloads shortcut of
+web browsers), Ctrl+, = Settings (usual Settings shortcut; the comma needs
+no Shift on AZERTY keyboards). Function keys were considered but F2 is
+already "rename". Handled in App.svelte's global handleKeydown: each one
+opens / closes its window or panel like its top bar button (Sites and
+Settings close each other), also when the focus is in a field. Nothing
+happens while a confirmation, the quick preview, the release notes or the
+"queue finished" countdown is open, nor inside a [role="dialog"]; the F1
+window is closed first. Ctrl+S is ignored while typing in the Sites
+window, where it would close the form being edited. Added to the F1
+window (Application group) and to the top bar buttons' tooltips, e.g.
+"Settings (Ctrl+,)".
 
 ---
