@@ -377,7 +377,7 @@
                 {$t('schedHeld')}
               </span>
             {:else}
-              <span class="job-status {statusClass(job)}">{job.status}</span>
+              <span class="job-status {statusClass(job)}">{$t('jobStatus_' + job.status)}</span>
             {/if}
           </div>
           <div class="job-route">{dirLabel(job)}{#if activeTab === 'done' && avgSpeed(job)}<span class="avg-speed">• {avgSpeed(job)} {$t('avgSuffix')}</span>{/if}</div>

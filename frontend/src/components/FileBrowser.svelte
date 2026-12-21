@@ -1890,9 +1890,6 @@
             on:blur={() => { if (pathSuggestions.length === 0) confirmEditPath(); }}
             autofocus
           />
-          {#if showPlaces}
-            <PlacesList {places} highlighted={highlightedSugg} current={path} onPick={pickPlace} />
-          {/if}
           {#if pathSuggestions.length > 0 && !showPlaces}
             <div class="path-autocomplete">
               {#each pathSuggestions as s, i}
@@ -1909,6 +1906,12 @@
           {/if}
         {:else}
           <div class="path-display" title={path} on:click={startEditPath}>{path}</div>
+        {/if}
+        <!-- Outside the {#if editingPath} block: its closing animation (unroll)
+             must not keep the path field on screen, the field and the path
+             were shown one above the other and the header grew for 200 ms. -->
+        {#if editingPath && showPlaces}
+          <PlacesList {places} highlighted={highlightedSugg} current={path} onPick={pickPlace} />
         {/if}
       </div>
       {#if favListKey}

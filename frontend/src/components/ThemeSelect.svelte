@@ -17,6 +17,7 @@
     { id: 'light', label: 'themeLight', desc: 'themeLightDesc' },
     { id: 'glass', label: 'themeGlass', desc: 'themeGlassDesc' },
     { id: 'glass-light', label: 'themeGlassLight', desc: 'themeGlassLightDesc' },
+    { id: 'relief', label: 'themeRelief', desc: 'themeReliefDesc' },
   ];
 
   let open = false;
@@ -172,6 +173,13 @@
     radial-gradient(circle at 20% 25%, var(--accent-glow), transparent 70%),
     radial-gradient(circle at 85% 80%, var(--accent-glow-2), transparent 70%),
     linear-gradient(160deg, #FAFAFF, #E4E3F2);
+}
+
+/* raised button on its own background, like the theme */
+.sw-relief {
+  background: #1E2025;
+  border-color: transparent;
+  box-shadow: inset 2px 2px 3px #2E313A, inset -2px -2px 4px #121317;
 }
 
 .theme-menu {

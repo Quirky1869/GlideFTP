@@ -1,0 +1,545 @@
+/* ── Relief theme, dark (v1.8.2 #180) ────────────────────────────────────
+   Soft embossed look: every surface has the same colour as the background
+   and stands out only by its two shadows (dark bottom-right, light top-left);
+   fields, the selected row and the active tab are pressed in (inset
+   shadows). The light variant will be [data-theme="relief-light"] with the
+   same rules: everything below reads the --relief-* vars, so it only needs
+   its own colours.
+
+   Overrides of component styles use !important: Svelte repeats a
+   component's class hash (.x.svelte-h.svelte-h...), which outweighs any
+   global html[data-theme] rule. */
+[data-theme="relief"] {
+  --bg-primary:      #1E2025;
+  --bg-secondary:    #1E2025;
+  --bg-input:        #1B1D21;
+  --bg-hover:        #24272D;
+  --bg-button:       #1E2025;
+  --bg-button-hover: #23262C;
+
+  --text-primary:   #E6E8EE;
+  --text-secondary: #A3A7B3;
+  --text-muted:     #6C707C;
+
+  --border:         #2B2E35;
+  --border-subtle:  #25282E;
+
+  --accent:         #5B8AF5;
+  --accent-hover:   #4272E8;
+  --accent-subtle:  #1a2040;
+
+  --danger:         #E85A5A;
+  --danger-hover:   #CF4444;
+  --success:        #55CC7E;
+
+  --cmp-only:       #E8C547;
+  --cmp-only-bg:    rgba(232, 197, 71, 0.15);
+  --cmp-newer:      #4CC46E;
+  --cmp-newer-bg:   rgba(76, 196, 110, 0.15);
+  --cmp-size:       #E5534B;
+  --cmp-size-bg:    rgba(229, 83, 75, 0.16);
+
+  --bg-frame:       var(--bg-secondary);
+  --bg-opaque:      var(--bg-primary);
+
+  /* the two lights of the relief */
+  --relief-dark:    #121317;
+  --relief-light:   #2B2E36;
+  /* raised: big surfaces / small controls */
+  --relief-out:     7px 7px 16px var(--relief-dark), -6px -6px 14px var(--relief-light);
+  --relief-out-sm:  3px 3px 7px var(--relief-dark), -3px -3px 6px var(--relief-light);
+  /* floating (popups, side panels): raised + a deeper drop */
+  --relief-float:   10px 12px 30px rgba(0, 0, 0, 0.55), -6px -6px 16px var(--relief-light);
+  /* pressed in */
+  --relief-in:      inset 3px 3px 7px var(--relief-dark), inset -3px -3px 6px var(--relief-light);
+  --relief-in-sm:   inset 2px 2px 4px var(--relief-dark), inset -2px -2px 4px var(--relief-light);
+
+  color-scheme: dark;
+}
+
+/* ── Layout: the panels float as raised blocks on the background ──────── */
+html[data-theme="relief"] .topbar {
+  margin: 10px 14px 0;
+  border: none !important;
+  border-radius: 14px;
+  box-shadow: var(--relief-out);
+}
+html[data-theme="relief"] .topbar-btn {
+  border-radius: 9px !important;
+}
+html[data-theme="relief"] .topbar-btn:hover,
+html[data-theme="relief"] .topbar-btn.active {
+  background: var(--bg-primary) !important;
+  box-shadow: var(--relief-out-sm);
+}
+html[data-theme="relief"] .topbar-btn:active {
+  box-shadow: var(--relief-in-sm);
+}
+
+html[data-theme="relief"] .conn-tabs {
+  height: auto !important;
+  padding: 10px 14px 4px;
+  gap: 10px;
+  border: none !important;
+  background: transparent !important;
+}
+html[data-theme="relief"] .conn-tab {
+  height: 32px;
+  border: none !important;
+  border-radius: 10px;
+  box-shadow: var(--relief-out-sm);
+}
+html[data-theme="relief"] .conn-tab.active {
+  color: var(--accent) !important;
+  box-shadow: var(--relief-in-sm);
+}
+
+html[data-theme="relief"] .dual-browser {
+  padding: 14px 14px 12px;
+}
+html[data-theme="relief"] .browser-panel {
+  border-radius: 16px;
+  box-shadow: var(--relief-out);
+}
+/* the splitter = the gap between the two blocks; a thin accent line while
+   it is hovered or dragged */
+html[data-theme="relief"] .browser-splitter {
+  width: 14px !important;
+  background: transparent !important;
+}
+html[data-theme="relief"] .browser-splitter:hover,
+html[data-theme="relief"] .browser-splitter.active {
+  background: linear-gradient(to right, transparent 6px, var(--accent) 6px, var(--accent) 8px, transparent 8px) !important;
+}
+
+html[data-theme="relief"] .browser-header {
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+html[data-theme="relief"] .file-list-header {
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+html[data-theme="relief"] .fav-block {
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+html[data-theme="relief"] .path-display {
+  border-radius: 8px !important;
+  padding: 4px 10px !important;
+  box-shadow: var(--relief-in-sm);
+}
+html[data-theme="relief"] .icon-btn {
+  border-radius: 8px !important;
+}
+html[data-theme="relief"] .icon-btn:hover {
+  background: var(--bg-primary) !important;
+  box-shadow: var(--relief-out-sm);
+}
+html[data-theme="relief"] .icon-btn:active {
+  box-shadow: var(--relief-in-sm);
+}
+/* selected row: pressed in (not on the comparison rows, whose inset left
+   bar is a box-shadow too) */
+html[data-theme="relief"] .file-row.selected:not([class*="cmp-"]) {
+  box-shadow: var(--relief-in-sm);
+  border-radius: 8px;
+}
+
+/* ── Transfer queue: a raised block under the panels ──────────────────── */
+html[data-theme="relief"] .queue-panel {
+  margin: 0 14px 14px;
+  border: none !important;
+  border-radius: 16px;
+  box-shadow: var(--relief-out);
+}
+html[data-theme="relief"] .queue-header {
+  border-bottom: 1px solid var(--border-subtle) !important;
+}
+html[data-theme="relief"] .progress-bar {
+  height: 6px !important;
+  border-radius: 3px !important;
+  background: var(--bg-input) !important;
+  box-shadow: var(--relief-in-sm);
+}
+html[data-theme="relief"] .progress-fill {
+  border-radius: 3px;
+}
+
+/* ── Connection screen ─────────────────────────────────────────────────── */
+html[data-theme="relief"] .connect-card {
+  border: none !important;
+  border-radius: 20px !important;
+  box-shadow: var(--relief-out) !important;
+}
+html[data-theme="relief"] .connect-card.shadow-accent {
+  box-shadow:
+    var(--relief-out),
+    10px 10px 26px var(--accent-glow),
+    16px 16px 50px var(--accent-subtle-2) !important;
+}
+
+/* ── Settings ──────────────────────────────────────────────────────────── */
+html[data-theme="relief"] .settings-panel {
+  border-left: none !important;
+  box-shadow: -10px 0 30px rgba(0, 0, 0, 0.55), -2px 0 0 var(--relief-light) !important;
+}
+html[data-theme="relief"] .card {
+  border: none !important;
+  border-radius: 16px !important;
+  box-shadow: var(--relief-out);
+}
+html[data-theme="relief"] .sub-tabs,
+html[data-theme="relief"] .toggle-group {
+  border: none !important;
+  border-radius: 12px !important;
+  box-shadow: var(--relief-in);
+}
+html[data-theme="relief"] .toggle-group {
+  padding: 4px;
+}
+html[data-theme="relief"] .toggle-btn {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+html[data-theme="relief"] .sub-tab-pill,
+html[data-theme="relief"] .toggle-pill {
+  border-radius: 9px !important;
+  box-shadow: var(--relief-out-sm);
+}
+/* switches: pressed-in track, raised knob */
+html[data-theme="relief"] .sw {
+  background: var(--bg-input) !important;
+  box-shadow: var(--relief-in-sm);
+}
+html[data-theme="relief"] .sw.on {
+  background: var(--accent-bg) !important;
+  box-shadow: inset 2px 2px 4px rgba(0, 0, 0, 0.35), var(--relief-out-sm);
+}
+html[data-theme="relief"] .sw-knob {
+  background: #E6E8EE !important;
+  box-shadow: 1px 1px 3px rgba(0, 0, 0, 0.5);
+}
+
+/* ── Sites window ──────────────────────────────────────────────────────── */
+html[data-theme="relief"] .modal {
+  border: none !important;
+  border-radius: 20px !important;
+  box-shadow: var(--relief-float) !important;
+}
+html[data-theme="relief"] .site-pill,
+html[data-theme="relief"] .proto-pill {
+  box-shadow: var(--relief-out-sm);
+}
+html[data-theme="relief"] .proto-select {
+  border: none !important;
+  box-shadow: var(--relief-in);
+}
+
+/* ── Buttons ───────────────────────────────────────────────────────────── */
+html[data-theme="relief"] :is(.btn-primary, .btn-secondary, .btn-danger,
+  .btn-danger-outline, .btn-test, .btn-connect, .btn-quick, .small-btn,
+  .browse-btn, .header-btn, .new-site-btn, .reorder-toggle-btn,
+  .num-btn, .port-step-btn, .io-icon-btn, .sound-test-btn, .lock-now-btn,
+  .export-choice-btn, .qdlg-btn, .btn-cancel, .btn-danger-full,
+  .flash-yes, .flash-no, .sched-btn, .color-pick-btn) {
+  border-color: transparent !important;
+  box-shadow: var(--relief-out-sm) !important;
+  transition: box-shadow 0.15s, background 0.12s, color 0.12s;
+}
+html[data-theme="relief"] :is(.btn-primary, .btn-secondary, .btn-danger,
+  .btn-danger-outline, .btn-test, .btn-connect, .btn-quick, .small-btn,
+  .browse-btn, .header-btn, .new-site-btn, .reorder-toggle-btn,
+  .num-btn, .port-step-btn, .io-icon-btn, .sound-test-btn, .lock-now-btn,
+  .export-choice-btn, .qdlg-btn, .btn-cancel, .btn-danger-full,
+  .flash-yes, .flash-no, .sched-btn, .color-pick-btn):active:not(:disabled) {
+  box-shadow: var(--relief-in-sm) !important;
+}
+html[data-theme="relief"] :is(.btn-primary, .btn-secondary, .btn-danger,
+  .btn-danger-outline, .btn-test, .btn-connect, .btn-quick, .small-btn,
+  .browse-btn, .header-btn, .new-site-btn, .reorder-toggle-btn,
+  .num-btn, .port-step-btn, .io-icon-btn, .sound-test-btn, .lock-now-btn,
+  .export-choice-btn, .qdlg-btn, .btn-cancel, .btn-danger-full,
+  .flash-yes, .flash-no, .sched-btn, .color-pick-btn):disabled {
+  box-shadow: none !important;
+}
+html[data-theme="relief"] .help-btn {
+  border-color: transparent;
+  box-shadow: var(--relief-out-sm);
+}
+
+/* ── Fields: pressed into the surface ─────────────────────────────────── */
+html[data-theme="relief"] :is(input:not([type="range"]):not([type="checkbox"]):not([type="radio"]), select, textarea) {
+  border-color: transparent !important;
+  background-color: var(--bg-input) !important;
+  box-shadow: var(--relief-in-sm);
+}
+html[data-theme="relief"] :is(input, select, textarea):focus {
+  box-shadow: var(--relief-in-sm), 0 0 0 1px var(--accent);
+}
+/* steppers: the frame is pressed in, the field inside it stays flat */
+html[data-theme="relief"] :is(.num-input, .port-stepper) {
+  border-color: transparent !important;
+  background: var(--bg-input) !important;
+  box-shadow: var(--relief-in-sm);
+}
+html[data-theme="relief"] :is(.num-input, .port-stepper) input {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* ── Floating surfaces: menus and popups get a deep raised shadow ─────── */
+html[data-theme="relief"] :is(.context-menu, .paste-ctx-menu, .qd-menu,
+  .theme-menu, .path-autocomplete, .places, .hint-tip, .date-tip,
+  .sched-panel, .cp-panel) {
+  border-color: var(--border) !important;
+  box-shadow: var(--relief-float) !important;
+}
+html[data-theme="relief"] :is(.confirm-box, .dc-box, .flash-box, .mp-box,
+  .notes-box, .notify-box, .of-box, .pv-box, .pwd-box, .qc-box, .qd-box,
+  .sc-box, .sd-box, .si-box, .sm-box, .tg-box, .trim-box, .so-box,
+  .quick-dialog) {
+  border-radius: 18px !important;
+  box-shadow: var(--relief-float) !important;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Round 2 (2026-12-21, after the user's first screenshots). Each block is
+   independent: deleting one brings that point back to round 1.
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* [R2-1] Settings drop-down lists: drawn by GTK (light flat box, grey ▼)
+   instead of pressed in like the other fields - native look off, arrow
+   drawn here. The connection bar's protocol list has its own arrow
+   (.select-wrap) and is left alone. */
+html[data-theme="relief"] select:not(.select-wrap select) {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  border-radius: 8px !important;
+  padding-right: 30px !important;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A8E9A' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") !important;
+  background-repeat: no-repeat !important;
+  background-position: right 9px center !important;
+  background-size: 14px 14px !important;
+  cursor: pointer;
+}
+html[data-theme="relief"] select option {
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* [R2-2] Sites window list: no separator lines, each site a rounded line,
+   the selected one = raised block (the sliding .site-pill follows the
+   items, it is measured on them); "+ New site" and the reorder button =
+   two raised buttons. */
+html[data-theme="relief"] .site-list {
+  border-right: 1px solid var(--border-subtle) !important;
+}
+html[data-theme="relief"] .site-list-toolbar {
+  border-bottom: none !important;
+  gap: 8px;
+  padding: 10px 10px 6px;
+}
+html[data-theme="relief"] .site-list-toolbar .new-site-btn,
+html[data-theme="relief"] .reorder-toggle-btn {
+  border: none !important;
+  border-radius: 10px !important;
+  min-height: 34px;
+}
+html[data-theme="relief"] .new-site-btn { padding: 8px 12px !important; }
+html[data-theme="relief"] .reorder-toggle-btn.active {
+  box-shadow: var(--relief-in-sm) !important;
+}
+html[data-theme="relief"] .site-items {
+  padding: 6px 10px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+html[data-theme="relief"] .site-item {
+  border-bottom: none !important;
+  border-radius: 12px;
+}
+html[data-theme="relief"] .site-item:hover:not(.active) {
+  background: var(--bg-hover) !important;
+}
+html[data-theme="relief"] .site-pill {
+  border-radius: 12px;
+  background: var(--bg-secondary) !important;
+  box-shadow: var(--relief-out-sm) !important;
+}
+html[data-theme="relief"] .site-item.active .site-name {
+  color: var(--accent);
+}
+html[data-theme="relief"] .site-quick-connect {
+  border-left: none !important;
+  border-radius: 0 12px 12px 0;
+}
+
+/* [R2-3] Colour picker, empty "recent" places: small hollows instead of
+   dashed frames. */
+html[data-theme="relief"] .history-swatch-empty {
+  border: none !important;
+  opacity: 1 !important;
+  box-shadow: var(--relief-in-sm);
+}
+html[data-theme="relief"] .history-swatch {
+  border-color: transparent !important;
+  box-shadow: var(--relief-out-sm);
+}
+html[data-theme="relief"] .history-swatch:hover {
+  border-color: var(--accent) !important;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Round 3 (2026-12-21, screenshot of the connected screen).
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* [R3-1] Big blocks (file panels, top bar, queue): the relief was too faint
+   at that size, the edges were hard to see - longer, deeper shadows. */
+[data-theme="relief"] {
+  --relief-out-lg: 10px 10px 24px #0E0F12, -8px -8px 20px #2D3039;
+}
+html[data-theme="relief"] :is(.browser-panel, .topbar, .queue-panel) {
+  box-shadow: var(--relief-out-lg) !important;
+}
+html[data-theme="relief"] .dual-browser {
+  padding: 16px 18px 18px !important;
+}
+html[data-theme="relief"] .browser-splitter {
+  width: 22px !important;
+}
+html[data-theme="relief"] .browser-splitter:hover,
+html[data-theme="relief"] .browser-splitter.active {
+  background: linear-gradient(to right, transparent 10px, var(--accent) 10px, var(--accent) 12px, transparent 12px) !important;
+}
+
+/* [R3-2] File rows: the separator lines looked like the classic theme -
+   barely visible now; hovered / selected rows are rounded. */
+html[data-theme="relief"] .file-row {
+  border-bottom-color: rgba(255, 255, 255, 0.025) !important;
+}
+html[data-theme="relief"] .file-row:hover,
+html[data-theme="relief"] .file-row.selected {
+  border-radius: 8px;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Round 4 (2026-12-21, Sites window).
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* [R4-1] Sites window frame: no line under the header nor between the list
+   and the detail; the detail side becomes a hollow the site view / form
+   sits in. */
+html[data-theme="relief"] .modal-header {
+  border-bottom: none !important;
+  padding-top: 16px !important;
+  padding-bottom: 10px !important;
+}
+html[data-theme="relief"] .site-list {
+  border-right: none !important;
+}
+html[data-theme="relief"] .site-detail {
+  margin: 4px 14px 14px 6px;
+  border-radius: 16px;
+  box-shadow: var(--relief-in);
+}
+
+/* [R4-2] Sites form: FTP / SFTP = a pressed-in track with the raised accent
+   pill (no frame around the inactive one); password field and its eye = one
+   single hollow. */
+html[data-theme="relief"] .proto-select {
+  padding: 4px;
+  border-radius: 10px !important;
+}
+html[data-theme="relief"] .proto-btn {
+  border-color: transparent !important;
+  background: transparent !important;
+  border-radius: 7px !important;
+}
+html[data-theme="relief"] .proto-pill {
+  border-radius: 7px !important;
+}
+html[data-theme="relief"] .pwd-input-wrap {
+  border-color: transparent !important;
+  border-radius: 8px !important;
+  box-shadow: var(--relief-in-sm);
+}
+html[data-theme="relief"] .pwd-input-wrap:focus-within {
+  box-shadow: var(--relief-in-sm), 0 0 0 1px var(--accent);
+}
+html[data-theme="relief"] .pwd-input-wrap :is(input, .pwd-input) {
+  box-shadow: none !important;
+  background: transparent !important;
+}
+html[data-theme="relief"] .pwd-input-wrap .eye-btn {
+  border-left: none !important;
+}
+
+/* ════════════════════════════════════════════════════════════════════════
+   Round 5 (2026-12-21, transfer queue). The "Clear" button and the schedule
+   clock stay as they are (user's choice), the command log text too (easier
+   to read an error as it is).
+   ════════════════════════════════════════════════════════════════════════ */
+
+/* [R5-1] Queue tabs: a pressed-in track (only as wide as the tabs), the
+   active tab = raised block instead of the underline; the command log
+   keeps its red text. */
+html[data-theme="relief"] .queue-header {
+  border-bottom: none !important;
+  padding-top: 10px !important;
+  padding-bottom: 8px !important;
+}
+html[data-theme="relief"] .queue-panel .tabs {
+  flex: 0 1 auto !important;
+  margin-right: auto;
+  padding: 4px;
+  border-radius: 11px;
+  box-shadow: var(--relief-in-sm);
+}
+html[data-theme="relief"] .queue-panel .tab {
+  position: relative;
+  z-index: 1;
+  border-bottom: none !important;
+  border-radius: 8px !important;
+  padding: 5px 12px !important;
+}
+html[data-theme="relief"] .queue-panel .tab-line {
+  border-bottom: none !important;
+  border-radius: 8px;
+  background: var(--bg-secondary);
+  box-shadow: var(--relief-out-sm);
+}
+
+/* [R5-2] Queue rows: each transfer = a small raised card with some space
+   around, no separator lines; the × of a finished transfer sits at the top
+   right next to its status instead of alone on a line below. */
+html[data-theme="relief"] .queue-panel .queue-body:not(.log-body) {
+  padding: 6px 14px 14px;
+}
+html[data-theme="relief"] .job-row {
+  border-bottom: none !important;
+  border-radius: 12px;
+  margin-bottom: 10px;
+  padding: 8px 14px !important;
+  box-shadow: var(--relief-out-sm);
+}
+html[data-theme="relief"] .job-row:has(.remove-btn) {
+  position: relative;
+  padding-right: 40px !important;
+}
+html[data-theme="relief"] .job-row:has(.remove-btn) .job-actions:not(:has(> :not(.remove-btn))) {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  margin: 0 !important;
+}
+html[data-theme="relief"] .remove-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 !important;
+}
+html[data-theme="relief"] .remove-btn:hover {
+  box-shadow: var(--relief-out-sm);
+}

@@ -2005,3 +2005,51 @@ the arrows work immediately). When that element is gone (right-click
 side is focused instead (FileBrowser's .browser now has data-side).
 
 ---
+
+#178
+Title: [Bug] Transfer status always shown in English in the queue
+Labels: bug, i18n, ui
+Version fixed: v1.8.2
+Description:
+In the transfer queue, each row shows the status of the transfer on the
+right: "done", "failed", "running"... It was always written in English,
+even with the interface in French.
+
+Solution (closing comment):
+Fixed in v1.8.2.
+
+TransferQueue.svelte displayed job.status as is (the raw value sent by the
+Go queue: pending, running, done, failed, cancelled, paused). It now shows
+$t('jobStatus_' + job.status), with the six labels added to en.js and
+fr.js (FR: en attente, en cours, terminé, échoué, annulé, en pause). The
+status CSS class (colours) still uses the raw value.
+
+---
+
+#179
+Title: [Feature] Unroll animation for the list of usual folders
+Labels: enhancement, ui
+Version fixed: v1.8.2
+Description:
+Clicking the local path bar shows the list of usual folders and drives
+under it (v1.8.1 #161). It appeared and disappeared at once, while the
+other lists of the app (theme list of the Settings) unroll.
+
+Solution (closing comment):
+Done in v1.8.2.
+
+PlacesList.svelte's root now has in:unroll|global / out:unroll|global
+(utils/motion.js, 260 ms to open, 200 ms to close, no jelly like every
+drop-down list): it unrolls from the top down and rolls back up when it
+closes. unroll() got an `up` option for a list opening upwards (Settings
+"Default local directory" field near the bottom of the window): it then
+unrolls from its bottom edge up. |global because the parent's {#if}
+creates and removes the whole component. Off with the interface
+animations setting.
+
+In FileBrowser the list is now in its own {#if editingPath && showPlaces}
+block after the path field, not inside the field's {#if editingPath}
+block: there, its closing animation kept the field on screen for 200 ms
+next to the path shown again, and the panel header grew then shrank back.
+
+---

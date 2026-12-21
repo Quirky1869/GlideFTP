@@ -5,6 +5,8 @@
   // the keyboard: `highlighted` = index in `places`, onPick(place).
   // Items use mousedown|preventDefault so the input keeps the focus.
   import { t } from '../i18n/index.js';
+  import { unroll } from '../utils/motion.js';
+  import { animationsOn } from '../stores/settings.js';
 
   export let places = [];
   export let highlighted = -1;
@@ -26,7 +28,16 @@
   const norm = (p) => (p || '').replace(/[/\\]+$/, '').toLowerCase();
 </script>
 
-<div class="places" class:above role="listbox">
+<!-- Unrolls from the top down when it opens, rolls back up when it closes
+     (the other way round when it opens upwards) - v1.8.2 #179. |global:
+     the parent's {#if} creates and removes the whole component. -->
+<div
+  class="places"
+  class:above
+  role="listbox"
+  in:unroll|global={{ enabled: $animationsOn, duration: 260, up: above }}
+  out:unroll|global={{ enabled: $animationsOn, duration: 200, up: above }}
+>
   {#each places as p, i (p.path)}
     {#if i === 0 && p.kind !== 'drive'}
       <div class="places-head">{$t('placesFolders')}</div>
