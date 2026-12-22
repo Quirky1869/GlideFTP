@@ -9,7 +9,7 @@
   import { jellyZoom } from '../utils/motion.js';
   import { animationsOn } from '../stores/settings.js';
   import { queueDoneAction } from '../stores/queueDone.js';
-  import { queueSchedule, scheduleQueue, startScheduledNow } from '../stores/schedule.js';
+  import { queueSchedule, scheduleQueue, startScheduledNow, cancelSchedule, waitingTransfers } from '../stores/schedule.js';
   import { notify } from '../stores/notify.js';
   import { formatScheduleTime } from '../utils/scheduleTime.js';
 
@@ -94,6 +94,30 @@
     await startScheduledNow();
   }
 
+  // "Cancel the schedule" (v1.8.2 #174): with transfers waiting, ask whether
+  // they leave the queue or start now; with none, the schedule just goes.
+  let confirmCancel = 0;   // number of waiting transfers while asking, 0 = not asking
+  async function askCancel() {
+    const n = waitingTransfers();
+    if (!n) { await doCancel(false); return; }
+    confirmCancel = n;
+    await tick();
+    panel?.querySelector('.sp-q-remove')?.focus();
+  }
+  async function doCancel(removeJobs) {
+    try {
+      await cancelSchedule(removeJobs);
+      onClose();
+    } catch (e) {
+      notify(e?.toString() || $t('unknownError'), 'error');
+    }
+  }
+  async function backFromCancel() {
+    confirmCancel = 0;
+    await tick();
+    panel?.querySelector('.sp-unschedule')?.focus();
+  }
+
   onMount(async () => {
     // Pre-fill: the current schedule, else "tonight"
     if ($queueSchedule) {
@@ -110,7 +134,8 @@
   });
 
   function onKeydown(e) {
-    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); onClose(); }
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); if (confirmCancel) backFromCancel(); else onClose(); }
+    else if (confirmCancel) return;
     else if (e.key === 'Enter' && e.target?.tagName === 'INPUT') { e.preventDefault(); doSchedule(); }
   }
 
@@ -134,11 +159,24 @@
 >
   <div class="sp-title">{$t('schedTitle')}</div>
 
+  {#if confirmCancel}
+    <div class="sp-question">
+      <div class="sp-q-msg">{(confirmCancel === 1 ? $t('schedCancelAskOne') : $t('schedCancelAskMany')).replace('{n}', confirmCancel)}</div>
+      <button type="button" class="sp-q-btn sp-q-remove" on:click={() => doCancel(true)}>{$t('schedCancelRemove')}</button>
+      <button type="button" class="sp-q-btn sp-q-start" on:click={startNow}>{$t('schedStartNow')}</button>
+      <button type="button" class="sp-q-btn sp-q-back" on:click={backFromCancel}>{$t('schedCancelBack')}</button>
+    </div>
+  {:else}
   {#if $queueSchedule}
     <div class="sp-current">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 15"/></svg>
-      <span>{$t('schedCurrent').replace('{when}', formatScheduleTime($queueSchedule, $t, $locale))}</span>
-      <button type="button" class="sp-now" on:click={startNow}>{$t('schedStartNow')}</button>
+      <div class="sp-current-line">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="13" r="8"/><polyline points="12 9 12 13 14.5 15"/></svg>
+        <span>{$t('schedCurrent').replace('{when}', formatScheduleTime($queueSchedule, $t, $locale))}</span>
+      </div>
+      <div class="sp-current-btns">
+        <button type="button" class="sp-unschedule" on:click={askCancel}>{$t('schedCancel')}</button>
+        <button type="button" class="sp-now" on:click={startNow}>{$t('schedStartNow')}</button>
+      </div>
     </div>
   {/if}
 
@@ -177,6 +215,7 @@
       {$queueSchedule ? $t('schedReschedule') : $t('schedConfirm')}
     </button>
   </div>
+  {/if}
 </div>
 
 <style>
@@ -202,8 +241,8 @@
   }
   .sp-current {
     display: flex;
-    align-items: center;
-    gap: 8px;
+    flex-direction: column;
+    gap: 7px;
     padding: 7px 8px;
     border-radius: 7px;
     background: var(--accent-subtle-bg);
@@ -211,7 +250,36 @@
     color: var(--text-primary);
   }
   .sp-current svg { width: 15px; height: 15px; color: var(--accent); flex-shrink: 0; }
+  .sp-current-line { display: flex; align-items: center; gap: 8px; }
   .sp-current span { flex: 1; }
+  .sp-current-btns { display: flex; justify-content: flex-end; gap: 6px; }
+  .sp-unschedule {
+    background: none;
+    border: 1px solid var(--danger);
+    border-radius: 5px;
+    color: var(--danger);
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 8px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .sp-unschedule:hover { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+  .sp-question { display: flex; flex-direction: column; gap: 6px; }
+  .sp-q-msg { font-size: 13px; color: var(--text-primary); line-height: 1.4; white-space: pre-line; margin-bottom: 4px; }
+  .sp-q-btn {
+    border-radius: 6px;
+    font-size: 12.5px;
+    padding: 7px 10px;
+    cursor: pointer;
+    text-align: center;
+  }
+  .sp-q-remove { background: none; border: 1px solid var(--danger); color: var(--danger); font-weight: 600; }
+  .sp-q-remove:hover, .sp-q-remove:focus-visible { background: color-mix(in srgb, var(--danger) 14%, transparent); }
+  .sp-q-start { background: var(--accent-bg); border: 1px solid transparent; color: white; font-weight: 600; }
+  .sp-q-start:hover { background: var(--accent-hover-bg); }
+  .sp-q-back { background: var(--bg-button); border: 1px solid var(--border); color: var(--text-secondary); }
+  .sp-q-back:hover { background: var(--bg-button-hover); }
   .sp-now {
     background: var(--accent-bg);
     border: none;

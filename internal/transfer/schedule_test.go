@@ -65,3 +65,35 @@ func (q *Queue) mustGet(t *testing.T, id string) Job {
 	}
 	return j
 }
+
+func TestDropScheduledRemovesWaitingJobs(t *testing.T) {
+	var removed []string
+	q := NewQueue(1, func(ev string, data interface{}) {
+		if ev == "transfer:removedMany" {
+			removed = data.([]string)
+		}
+	})
+	q.Schedule(time.Now().Add(time.Hour))
+	done := q.Add(Upload, "/tmp/d", "/d", Target{ConnID: "c1", Account: "ftp://u@h:21"}, false)
+	a := q.Add(Upload, "/tmp/a", "/a", Target{ConnID: "c1", Account: "ftp://u@h:21"}, false)
+	q.mu.Lock()
+	for _, j := range q.jobs {
+		if j.ID == done.ID {
+			j.Status = StatusDone // a finished transfer stays in the list
+		}
+	}
+	q.mu.Unlock()
+	if n := q.DropScheduled(); n != 1 {
+		t.Fatalf("removed %d jobs, want 1", n)
+	}
+	if !q.ScheduledAt().IsZero() {
+		t.Fatal("schedule not cleared")
+	}
+	if len(removed) != 1 || removed[0] != a.ID {
+		t.Fatalf("removedMany = %v", removed)
+	}
+	all := q.GetAll()
+	if len(all) != 1 || all[0].ID != done.ID {
+		t.Fatalf("remaining jobs = %d, want only the finished one", len(all))
+	}
+}

@@ -114,6 +114,10 @@ export function DoImportSites(arg1, arg2) {
   return window['go']['main']['App']['DoImportSites'](arg1, arg2);
 }
 
+export function DropScheduledQueue() {
+  return window['go']['main']['App']['DropScheduledQueue']();
+}
+
 export function EnableMasterPassword(arg1) {
   return window['go']['main']['App']['EnableMasterPassword'](arg1);
 }

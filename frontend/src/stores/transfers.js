@@ -113,6 +113,13 @@ export async function initTransfers() {
     transfers.update(list => list.filter(j => j.status !== status));
   });
 
+  // Bulk event from DropScheduled (v1.8.2 #174): waiting jobs removed at once.
+  EventsOn('transfer:removedMany', (ids) => {
+    if (!ids || ids.length === 0) return;
+    const set = new Set(ids);
+    transfers.update(list => list.filter(j => !set.has(j.id)));
+  });
+
   EventsOn('transfer:removed', (id) => {
     transfers.update(list => list.filter(j => j.id !== id));
   });

@@ -64,6 +64,8 @@ export function Disconnect():Promise<void>;
 
 export function DoImportSites(arg1:string,arg2:string):Promise<number>;
 
+export function DropScheduledQueue():Promise<number>;
+
 export function EnableMasterPassword(arg1:string):Promise<void>;
 
 export function ExpandLocalPath(arg1:string):Promise<string>;

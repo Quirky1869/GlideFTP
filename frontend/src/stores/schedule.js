@@ -6,8 +6,8 @@
 // launch (scheduleOverdue).
 import { writable, get } from 'svelte/store';
 import { EventsOn } from '../../wailsjs/runtime/runtime.js';
-import { GetQueueSchedule, ScheduleQueue, CancelQueueSchedule, StartScheduledQueue, ResumePausedTransfers, GetSites } from '../../wailsjs/go/main/App.js';
-import { accountKey, suppressNextQueueDone, queueVisible } from './transfers.js';
+import { GetQueueSchedule, ScheduleQueue, CancelQueueSchedule, DropScheduledQueue, StartScheduledQueue, ResumePausedTransfers, GetSites } from '../../wailsjs/go/main/App.js';
+import { accountKey, suppressNextQueueDone, queueVisible, transfers } from './transfers.js';
 import { connections, activeConnectionId, addConnection } from './connection.js';
 import { settings } from './settings.js';
 import { security } from './security.js';
@@ -62,6 +62,26 @@ export async function scheduleQueue(at) {
 export async function dropSchedule() {
   scheduleOverdue.set(0);
   await CancelQueueSchedule();
+  queueSchedule.set(0);
+}
+
+// Transfers waiting in the queue (pending or paused): what "Cancel the
+// schedule" asks about (v1.8.2 #174).
+export function waitingTransfers() {
+  return get(transfers).filter(j => j.status === 'pending' || j.status === 'paused').length;
+}
+
+// "Cancel the schedule" (v1.8.2 #174): removeJobs = the waiting transfers
+// leave the queue too (their partial files are deleted, like a cancel);
+// without it only the schedule goes (nothing waiting).
+export async function cancelSchedule(removeJobs) {
+  scheduleOverdue.set(0);
+  if (removeJobs) {
+    suppressNextQueueDone();
+    await DropScheduledQueue();
+  } else {
+    await CancelQueueSchedule();
+  }
   queueSchedule.set(0);
 }
 

@@ -227,6 +227,39 @@ func (q *Queue) CancelSchedule() {
 	q.emitter("queue:schedule", int64(0))
 }
 
+// DropScheduled drops the schedule and removes every waiting job (paused or
+// pending) from the queue - "Cancel the schedule" > "Remove from the queue"
+// (v1.8.2 #174). Folder walkers still queueing stop (generation bump), the
+// partial files these jobs wrote are deleted like a cancel. One bulk
+// "transfer:removedMany" event (ids). Returns how many jobs were removed.
+func (q *Queue) DropScheduled() int {
+	q.mu.Lock()
+	q.holdUntil = time.Time{}
+	q.generation++
+	var ids []string
+	var stale []Job
+	kept := q.jobs[:0]
+	for _, job := range q.jobs {
+		if job.Status == StatusPaused || job.Status == StatusPending {
+			ids = append(ids, job.ID)
+			if hasPartial(job) {
+				stale = append(stale, *job)
+			}
+			continue
+		}
+		kept = append(kept, job)
+	}
+	q.jobs = kept
+	q.dirty = true
+	q.mu.Unlock()
+	q.emitter("queue:schedule", int64(0))
+	q.emitter("transfer:removedMany", ids)
+	for _, job := range stale {
+		q.discardPartialAsync(job)
+	}
+	return len(ids)
+}
+
 // ReleaseSchedule drops the schedule and restarts every paused job on an
 // open connection to its server account (targetFor). Returns the accounts
 // with paused jobs and no open connection: the frontend reconnects to them

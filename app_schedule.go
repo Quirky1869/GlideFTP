@@ -35,6 +35,12 @@ func (a *App) CancelQueueSchedule() {
 	a.queue.CancelSchedule()
 }
 
+// DropScheduledQueue drops the schedule and removes the waiting transfers
+// from the queue (v1.8.2 #174). Returns how many were removed.
+func (a *App) DropScheduledQueue() int {
+	return a.queue.DropScheduled()
+}
+
 // StartScheduledQueue starts the scheduled queue now: every paused transfer
 // with an open connection to its server account restarts. Returns the
 // accounts (protocol://user@host:port) without an open connection.
