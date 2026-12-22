@@ -482,6 +482,14 @@ Le FTPS explicite existe déjà. En revanche, un NAS a presque toujours un certi
 
 ### 🟢 Fonctionnalités à forte valeur
 
+**16. Un site GitHub Pages pour GlideFTP (demandé le 2026-12-22).**
+Point de départ : le wiki généré par DeepWiki (https://deepwiki.com/Quirky1869/GlideFTP), récupéré le 2026-12-22 dans le dossier `wiki/` à la racine (une page `.md` par sujet, sommaire `wiki/README.md`, copie brute `wiki/_complet.md`, 19 pages en anglais, 50 schémas Mermaid ; dossier renommé `wiki/` par le user, poussé sur `dev` le 2026-12-22).
+- **Récupérer d'abord le contenu à jour de `dev`** : l'export du 2026-12-22 ne reflète peut-être pas les derniers commits. Faire régénérer le wiki sur DeepWiki si besoin, puis le récupérer de nouveau avant de construire le site.
+- **Récupération :** serveur MCP DeepWiki, ajouté pour ce projet avec `claude mcp add --transport http deepwiki https://mcp.deepwiki.com/mcp` (lancée depuis le dossier du projet, puis `claude --continue`). Le site web bloque `curl` (Vercel Security Checkpoint). Claude a appelé `read_wiki_contents` par `curl` en JSON-RPC sur `https://mcp.deepwiki.com/mcp` (réponse SSE `data:`), puis découpé le texte sur les lignes `# Page: ...`.
+- **Contrôler chaque page par rapport au projet** avant publication : DeepWiki est généré par une IA, il peut se tromper ou être en retard sur le code. Vérifier chaque affirmation, chaque schéma et chaque nom de fichier ou de fonction.
+- Les références aux sources (`[CLAUDE.md:7]()`) ont des liens vides : les faire pointer vers les fichiers du dépôt GitHub, ou les retirer.
+- **Partie française seulement une fois la partie anglaise validée par le user.**
+
 ### 🟡 Confort
 
 (rien pour l'instant)
@@ -524,5 +532,6 @@ Ces versions vieillissent. Passer à Svelte 4 est presque transparent. Svelte 5 
 |---|---|---|---|
 | 1 | **1. Identité des serveurs SFTP** | Moyen | Fichier des empreintes connues, fenêtre « Nouveau serveur » / « L'identité a changé ! » qui met la connexion en pause le temps de la réponse. Le délicat : cette attente entre Go et l'interface. |
 | 2 | **2. Certificats FTPS** | Moyen (plus rapide après le 1) | D'abord vérifier le comportement actuel (probablement refus des auto-signés), puis même principe et même fenêtre que le 1, sur le certificat. |
+| - | **16. Site GitHub Pages** | Moyen (surtout de la relecture) | Base = export DeepWiki dans `wiki/` ; récupérer le contenu à jour de `dev`, contrôler chaque page contre le code, corriger les liens vides, l'anglais d'abord puis le français une fois l'anglais validé. |
 | 3 | **11. Tests automatiques** | Continu | Tests Go faciles à ajouter petit à petit ; côté frontend, installer un outil de test compatible Vite 3. À faire par morceaux. |
 | 4 | **13. Mises à jour de version** | Le plus gros | Svelte 4 assez léger, mais Wails v3 touche tout (structure, compilation, CI, Docker, peut-être WebKitGTK 6.0). Sur la branche `dev`. |

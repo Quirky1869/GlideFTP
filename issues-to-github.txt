@@ -2217,7 +2217,7 @@ Done in v1.8.2.
 Onboarding.svelte, mounted by App.svelte when the setting onboardingDone
 is false (z-index 4850, jellyZoom like every popup, step contents pop with
 jellyZoom too): step 1 language (one bilingual line, English / Français
-with the sliding pill, applied at once), step 2 appearance (ThemeSelect,
+with the sliding pill, applied at once), step 2 appearance (one card each for theme, colour and animations, like the Settings; ThemeSelect,
 accent colour = ready-made square swatches on two lines, "Plain" (Blue =
 default, Violet, Pink, Mint, Orange) and "Gradients" at 135° (Nebula,
 Sunset, Lagoon, Orchid), applied at once, the chosen one with a ring and a

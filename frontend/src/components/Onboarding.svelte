@@ -166,11 +166,13 @@
         {:else if step === 1}
           <div class="ob-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><circle cx="17.5" cy="17.5" r="3.5"/></svg></div>
           <div class="ob-q">{$t('obLookTitle')}</div>
-          <div class="ob-row">
-            <span class="ob-label">{$t('theme')}</span>
-            <ThemeSelect value={s.theme || 'dark'} onPick={pickTheme} zIndex={4860} />
+          <div class="ob-card">
+            <div class="ob-row">
+              <span class="ob-label">{$t('theme')}</span>
+              <ThemeSelect value={s.theme || 'dark'} onPick={pickTheme} zIndex={4860} />
+            </div>
           </div>
-          <div class="ob-color">
+          <div class="ob-card ob-color">
             <div class="ob-color-head">
               <span class="ob-label">{$t('accentColor')}</span>
               <span class="ob-color-name">{chosenName}</span>
@@ -199,6 +201,7 @@
             {/each}
             <div class="ob-text small ob-more-colors">{$t('obMoreColors')}</div>
           </div>
+          <div class="ob-card">
           <div class="ob-row">
             <span class="ob-label">{$t('animations')}</span>
             <div class="toggle-group" use:slidingPill>
@@ -207,7 +210,8 @@
               <button class="toggle-btn ob-choice" class:active={s.animations === false} on:click={() => apply({ animations: false })}>{$t('obNo')}</button>
             </div>
           </div>
-          <div class="ob-text small">{$t('obAnimationsText')}</div>
+          <div class="ob-text small ob-card-text">{$t('obAnimationsText')}</div>
+          </div>
         {:else}
           <div class="ob-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg></div>
           <div class="ob-q">{$t('obSearchTitle')}</div>
@@ -315,7 +319,24 @@
 .ob-color-line { display: flex; align-items: center; gap: 12px; }
 .ob-sub { width: 70px; text-align: left; font-size: 12px; color: var(--text-secondary); }
 .ob-swatches { display: flex; gap: 8px; }
-.ob-more-colors { align-self: center; text-align: center; margin-top: 2px; }
+.ob-more-colors { text-align: left; margin-top: 2px; }
+/* Step 2: one card per setting, like the Settings panel */
+.ob-card {
+  width: 100%;
+  max-width: 420px;
+  box-sizing: border-box;
+  padding: 12px 16px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--text-primary) 3%, transparent);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.ob-card .ob-row { max-width: none; }
+.ob-card.ob-color { max-width: 420px; }
+.ob-card-text { max-width: none; }
 .ob-swatch {
   width: 34px;
   height: 34px;
