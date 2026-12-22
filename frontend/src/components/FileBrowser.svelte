@@ -888,6 +888,28 @@
     cancelRename();
     try { await afterRename(entry, newPath, newName); } catch {}
     renameSaving = false;
+    // The renamed entry stays selected and the panel gets the focus back, so
+    // the arrows keep working (the input that had the focus is gone).
+    if (!treeMode) {
+      const list = showSearchResults ? sortedSearchResults : sortedEntries;
+      const found = list.find(e => e.path === newPath);
+      if (found) selected = [found];
+    }
+    focusPanelAfterRename();
+  }
+
+  // Escape in the rename field: back to the panel too.
+  function escapeRename() {
+    cancelRename();
+    focusPanelAfterRename();
+  }
+  // Not when the rename ended because another field was clicked (blur saves):
+  // that field keeps the focus.
+  function focusPanelAfterRename() {
+    tick().then(() => {
+      const a = document.activeElement;
+      if (!a || a === document.body || panelEl?.contains(a)) panelEl?.focus({ preventScroll: true });
+    });
   }
 
   // Same folder, other name ("/a/b.txt" + "c.txt" → "/a/c.txt").
@@ -2104,7 +2126,7 @@
                   isDir={entry.isDir}
                   onInput={() => renameError = ''}
                   onCommit={() => doRename(entry)}
-                  onCancel={cancelRename}
+                  onCancel={escapeRename}
                 />
               {:else}
                 <span class="file-name">{entry.name}</span>
@@ -2147,7 +2169,7 @@
       onDrop={handleDropOnFolder}
       onRenameInput={() => renameError = ''}
       onRenameCommit={() => { if (renamingEntry) doRename(renamingEntry); }}
-      onRenameCancel={cancelRename}
+      onRenameCancel={escapeRename}
     />
   {:else}
     <div
@@ -2240,7 +2262,7 @@
                   isDir={entry.isDir}
                   onInput={() => renameError = ''}
                   onCommit={() => doRename(entry)}
-                  onCancel={cancelRename}
+                  onCancel={escapeRename}
                 />
               {:else}
                 <span class="file-name">{entry.name}</span>

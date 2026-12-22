@@ -2361,3 +2361,26 @@ The file dialog offers "*.json, *.gfe, *.xml", "Sites GlideFTP" and
 user's decision).
 
 ---
+
+#186
+Title: [Bug] The arrow keys did nothing after renaming a file with F2
+Labels: bug, ui
+Version fixed: v1.8.2
+Description:
+After renaming a file or folder (F2, type the name, Enter), the arrow keys
+no longer moved the selection: the rename field that had the focus was
+removed and nothing got it back. The selection also still pointed to the
+old name, so the next arrow press started from the wrong place.
+
+Solution (closing comment):
+Fixed in v1.8.2.
+
+FileBrowser.svelte doRename: once the rename is saved and the panel
+refreshed, the renamed entry is selected again (found by its new path in
+the list or the search results) and the panel gets the focus back
+(focusPanelAfterRename, after tick). Escape in the rename field
+(escapeRename, list, search results and tree) gives the focus back too.
+When the rename ended because another field was clicked (blur saves),
+that field keeps the focus.
+
+---
