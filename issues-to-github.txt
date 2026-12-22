@@ -2307,7 +2307,75 @@ dragged up), onto a site of another folder or onto a folder (added last
 in that folder),
 drag a folder onto another folder, and a "move out of the folders" strip
 at the bottom while dragging. Export selection: a folder's check box
-selects all its sites (partial state when some are). The exports and the
-import keep each site's folder.
+selects all its sites (partial state when some are, shown with a dash).
+The exports and the import keep each site's folder: a site exported
+alone still lands in the same folder elsewhere (note shown in the export
+selection). filterSitesByIDs now always returns a copy.
+
+---
+
+#186
+Title: [UX] Import sites: see and choose what the file holds first
+Labels: enhancement, sites
+Version fixed: v1.8.2
+Description:
+Importing sites created every site of the file right away, without
+showing what it held: a site already saved was added a second time, and
+nothing said that a plain export carries no passwords.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+The file is read first (app_import.go PreviewImport(path, passphrase)):
+plain JSON or .gfe (passphrase asked before, as before), each site flagged
+"already saved" (same protocol, host, port and user, host case and spaces
+ignored) and "no password" (normal sites without one: a plain export never
+carries them; key files, anonymous, ask password and interactive are not
+flagged). The parsed sites, passwords included, stay in Go between the two
+calls, so passwords never reach the frontend; ConfirmImport(indexes)
+creates the chosen ones with their folder and stored password,
+CancelImport forgets them. Error keys import_need_passphrase,
+import_bad_passphrase, import_bad_format, import_nothing (translated).
+Tests: app_import_test.go.
+ImportSummaryModal.svelte: format label (GlideFTP (JSON) / Encrypted
+GlideFTP (.gfe)), a summary line ("5 sites found · 1 already saved · 2
+without password"), "Select all", the sites grouped by folder
+(utils/siteTree.js), a folder's check box = all its sites (partial state),
+sites already saved unchecked and greyed, tags with an explanation on
+hover, "Import N sites" button following the selection. The file dialog
+filter is now "Sites GlideFTP (*.json, *.gfe)".
+
+---
+
+#187
+Title: [UX] Import sites from a FileZilla export (XML)
+Labels: enhancement, sites
+Version fixed: v1.8.2
+Description:
+Moving to GlideFTP meant typing every saved site again: the XML exported
+by FileZilla's site manager ("File > Export", or its sitemanager.xml)
+could not be imported.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+internal/sites/filezilla.go: IsFileZillaXML (the <FileZilla3> root) and
+ParseFileZilla (encoding/xml, nested <Folder> elements = GlideFTP
+folders, a folder's name is its own text). Mapping: Protocol 0 (FTP, TLS
+if available) and 6 -> FTP without encryption (GlideFTP has no "if
+available"), 4 -> explicit TLS, 3 -> implicit TLS, 1 -> SFTP, any other
+protocol = "not supported". Logontype 0 anonymous, 1 normal, 2 ask
+password, 3 interactive on SFTP / ask password on FTP, 4 account ->
+normal, 5 key file (SFTP only, else "not supported"), others "not
+supported". Pass encoding="base64" -> password (stored encrypted in the
+keyring at import); encoding="crypt" (FileZilla master password) -> no
+password. Comments -> note, RemoteDir ("1 0 4 home 4 user") -> /home/user,
+missing port -> 21 / 22. Tests: internal/sites/filezilla_test.go (built on
+a real 3.72 export) and app_import_test.go.
+The file goes through the import summary (#186): format label "XML",
+"not supported" sites greyed with the reason on hover, never imported.
+The file dialog offers "*.json, *.gfe, *.xml", "Sites GlideFTP" and
+"Sites FileZilla (*.xml)" (the only place the app names FileZilla,
+user's decision).
 
 ---

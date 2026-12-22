@@ -31,6 +31,7 @@ type App struct {
 	connMgr     *connection.Manager
 	queue       *transfer.Queue
 	siteMgr     *sites.Manager
+	pending     pendingImport // sites read by PreviewImport (app_import.go)
 	appSettings *settings.Settings
 	keyringMgr  *keyring.Manager
 	// Site passwords, encrypted in the keyring; master password (app_security.go).
@@ -444,7 +445,9 @@ func (a *App) ExportSitesEncryptedSelected(passphrase string, ids []string) erro
 // If ids is empty all sites are returned.
 func filterSitesByIDs(all []sites.Site, ids []string) []sites.Site {
 	if len(ids) == 0 {
-		return all
+		// A copy: the exports change the passwords of what they get, never
+		// the site manager's own list.
+		return append([]sites.Site(nil), all...)
 	}
 	set := make(map[string]bool, len(ids))
 	for _, id := range ids {
@@ -470,7 +473,9 @@ func (a *App) OpenImportDialog() (ImportFileInfo, error) {
 	path, err := runtime.OpenFileDialog(a.ctx, runtime.OpenDialogOptions{
 		Title: "Import sites",
 		Filters: []runtime.FileFilter{
-			{DisplayName: "GlideFTP Export", Pattern: "*.gfe;*.json"},
+			{DisplayName: "*.json, *.gfe, *.xml", Pattern: "*.gfe;*.json;*.xml"},
+			{DisplayName: "Sites GlideFTP (*.json, *.gfe)", Pattern: "*.gfe;*.json"},
+			{DisplayName: "Sites FileZilla (*.xml)", Pattern: "*.xml"},
 			{DisplayName: "All Files", Pattern: "*"},
 		},
 	})

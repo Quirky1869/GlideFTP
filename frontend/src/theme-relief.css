@@ -348,7 +348,7 @@ html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.context-menu, .
 html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.confirm-box, .dc-box, .flash-box, .mp-box,
   .notes-box, .notify-box, .of-box, .pv-box, .pwd-box, .qc-box, .qd-box,
   .sc-box, .sd-box, .si-box, .sm-box, .tg-box, .trim-box, .so-box,
-  .quick-dialog, .ob-box) {
+  .quick-dialog, .ob-box, .im-box) {
   border-radius: 18px !important;
   box-shadow: var(--relief-float) !important;
 }

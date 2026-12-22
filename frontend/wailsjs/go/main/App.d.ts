@@ -18,6 +18,8 @@ export function CancelAllTransfers():Promise<void>;
 
 export function CancelDirSizes(arg1:string):Promise<void>;
 
+export function CancelImport():Promise<void>;
+
 export function CancelOpenRemoteFile():Promise<void>;
 
 export function CancelPreview():Promise<void>;
@@ -41,6 +43,8 @@ export function ClearSearchIndex():Promise<void>;
 export function ClearTransfers(arg1:string):Promise<void>;
 
 export function CloseConnection(arg1:string):Promise<void>;
+
+export function ConfirmImport(arg1:Array<number>):Promise<number>;
 
 export function Connect(arg1:connection.Config):Promise<connection.ConnInfo>;
 
@@ -161,6 +165,8 @@ export function OpenLocalFile(arg1:string):Promise<main.OpenResult>;
 export function OpenRemoteFile(arg1:string):Promise<main.OpenResult>;
 
 export function OpenUpdateLink(arg1:string):Promise<void>;
+
+export function PreviewImport(arg1:string,arg2:string):Promise<main.ImportPreview>;
 
 export function PreviewLocalFile(arg1:string):Promise<main.Preview>;
 

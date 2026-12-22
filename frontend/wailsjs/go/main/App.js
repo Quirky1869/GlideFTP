@@ -22,6 +22,10 @@ export function CancelDirSizes(arg1) {
   return window['go']['main']['App']['CancelDirSizes'](arg1);
 }
 
+export function CancelImport() {
+  return window['go']['main']['App']['CancelImport']();
+}
+
 export function CancelOpenRemoteFile() {
   return window['go']['main']['App']['CancelOpenRemoteFile']();
 }
@@ -68,6 +72,10 @@ export function ClearTransfers(arg1) {
 
 export function CloseConnection(arg1) {
   return window['go']['main']['App']['CloseConnection'](arg1);
+}
+
+export function ConfirmImport(arg1) {
+  return window['go']['main']['App']['ConfirmImport'](arg1);
 }
 
 export function Connect(arg1) {
@@ -308,6 +316,10 @@ export function OpenRemoteFile(arg1) {
 
 export function OpenUpdateLink(arg1) {
   return window['go']['main']['App']['OpenUpdateLink'](arg1);
+}
+
+export function PreviewImport(arg1, arg2) {
+  return window['go']['main']['App']['PreviewImport'](arg1, arg2);
 }
 
 export function PreviewLocalFile(arg1) {

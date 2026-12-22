@@ -1,7 +1,7 @@
 <script>
   import { onDestroy } from 'svelte';
   import { t } from '../i18n/index.js';
-  import { GetSites, CreateSite, UpdateSite, DeleteSite, GetSiteFolders, CreateSiteFolder, MoveSiteFolder, DeleteSiteFolder, MoveSite, BrowseSSHKey, GetKeyringStatus, ExportSitesPlainSelected, ExportSitesEncryptedSelected, OpenImportDialog, DoImportSites, TestConnection } from '../../wailsjs/go/main/App.js';
+  import { GetSites, CreateSite, UpdateSite, DeleteSite, GetSiteFolders, CreateSiteFolder, MoveSiteFolder, DeleteSiteFolder, MoveSite, BrowseSSHKey, GetKeyringStatus, ExportSitesPlainSelected, ExportSitesEncryptedSelected, OpenImportDialog, PreviewImport, ConfirmImport, CancelImport, TestConnection } from '../../wailsjs/go/main/App.js';
   import { connectBySite, connectBySiteWithPassword, addConnection, connections, connectionStatus, refreshRemote } from '../stores/connection.js';
   import { settings, ftpDefaultPort, defaultPortFor } from '../stores/settings.js';
   import { trapFocus } from '../utils/focusTrap.js';
@@ -10,6 +10,7 @@
   import { poofAt } from '../utils/explode.js';
   import { animationsOn } from '../stores/settings.js';
   import { notify, notification } from '../stores/notify.js';
+  import ImportSummaryModal from './ImportSummaryModal.svelte';
   import { buildSiteRows, parentFolder, folderName, inFolder, siteIdsIn } from '../utils/siteTree.js';
 
   export let onClose = () => {};
@@ -365,7 +366,7 @@
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     if (reorderMode || exportSelectMode || showExportDialog || showImportPassphrase
-      || showPasswordPrompt || showKeepOrReplace || folderDialog || folderDelete || $notification || !rows.length) return;
+      || showPasswordPrompt || showKeepOrReplace || folderDialog || folderDelete || importPreview || $notification || !rows.length) return;
     const i = rowIndex();
     const row = rows[i];
     if (e.key === 'Enter') {
@@ -861,6 +862,13 @@
     }
   }
 
+  // Import (v1.8.2 #186): the file is read first, then the summary window
+  // (ImportSummaryModal) lists its sites to check before anything is created.
+  let importPreview = null; // { format, entries }
+  function importError(e) {
+    const k = e?.toString?.() || '';
+    return k.startsWith('import_') ? $t('im_' + k) : (k || $t('unknownError'));
+  }
   async function importSites() {
     try {
       const info = await OpenImportDialog();
@@ -872,29 +880,37 @@
         showImportPwd = false;
         showImportPassphrase = true;
       } else {
-        const count = await DoImportSites(info.path, '');
-        if (count > 0) {
-          await loadSites();
-          notify(`${count} ${$t('importedCount')}`);
-        }
+        importPreview = await PreviewImport(info.path, '');
       }
     } catch (e) {
-      if (e) notify(e.toString(), 'error');
+      if (e) notify(importError(e), 'error');
     }
   }
 
   async function doImportWithPassphrase() {
     importPassphraseError = '';
     try {
-      const count = await DoImportSites(importFilePath, importPassphrase);
+      importPreview = await PreviewImport(importFilePath, importPassphrase);
       showImportPassphrase = false;
-      if (count > 0) {
-        await loadSites();
-        notify(`${count} ${$t('importedCount')}`);
-      }
     } catch (e) {
-      importPassphraseError = e?.toString() || $t('importPassphraseError');
+      importPassphraseError = importError(e) || $t('importPassphraseError');
     }
+  }
+
+  async function confirmImport(indexes) {
+    importPreview = null;
+    try {
+      const count = await ConfirmImport(indexes);
+      await loadSites();
+      if (count > 0) notify(`${count} ${$t('importedCount')}`);
+    } catch (e) {
+      notify(importError(e), 'error');
+    }
+  }
+
+  function cancelImport() {
+    importPreview = null;
+    CancelImport();
   }
 
   const authTypes = (t) => [
@@ -1322,6 +1338,7 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M21 10H3M16 2v4M8 2v4M3 6h18v14a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V6z"/></svg>
             {#if exportSelectMode}
               <p>{$t('exportSelectTitle')}</p>
+              {#if folders.length}<p class="export-folder-note">{$t('exportKeepsFolders')}</p>{/if}
               <div class="export-select-actions">
                 <button class="btn-primary" disabled={exportSelectedIds.size === 0} on:click={confirmExportSelect}>{$t('exportValidate')}</button>
                 <button class="btn-secondary" on:click={cancelExportSelect}>{$t('cancel')}</button>
@@ -1570,6 +1587,11 @@
       </div>
     </div>
   </div>
+{/if}
+
+<!-- Import summary (#186) -->
+{#if importPreview}
+  <ImportSummaryModal preview={importPreview} onConfirm={confirmImport} onCancel={cancelImport} />
 {/if}
 
 <!-- New folder / rename or move a folder (#185) -->
@@ -2174,9 +2196,18 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .export-checkbox.partial {
   border-color: var(--accent);
 }
+/* Partly checked folder: a dash, so it never looks unchecked (#185) */
+.export-checkbox.partial::after {
+  content: '';
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
 .export-checkbox svg { width: 10px; height: 10px; }
 
 .export-selectable { cursor: pointer; }
+.export-folder-note { font-size: 12px; color: var(--text-muted); max-width: 320px; text-align: center; margin-top: -4px; }
 .export-selectable:hover { background: var(--bg-hover); }
 
 /* ── Password prompt ──────────────────────────────────────────────────── */
