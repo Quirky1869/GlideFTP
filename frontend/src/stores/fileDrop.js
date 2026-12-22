@@ -5,17 +5,10 @@
 //    giving real paths on Windows (WebView2).
 // Each FileBrowser checks whether the drop landed on it.
 import { writable } from 'svelte/store';
-import { OnFileDrop, LogPrint } from '../../wailsjs/runtime/runtime.js';
+import { OnFileDrop } from '../../wailsjs/runtime/runtime.js';
 
 // { x, y, paths, ts } of the last drop
 export const fileDrop = writable(null);
-
-// TEMPORARY diagnostics (#172 on Hyprland + Dolphin): printed in the
-// `wails dev` terminal. To remove once the drop works everywhere.
-function dbg(msg) {
-  try { LogPrint('[drop] ' + msg); } catch {}
-  try { console.log('[drop] ' + msg); } catch {}
-}
 
 // A Wails drop is accepted only next to a real drop of files in the page
 // (a DOM "drop" from outside, see isOsFileDrop). On Linux Wails keeps the paths
@@ -26,8 +19,7 @@ let lastDomDrop = 0;
 let domHandledAt = 0; // the page's drop already gave the paths: skip Wails'
 let pending = null;   // Wails drop waiting for its DOM drop (order not fixed)
 
-function accept(d, from) {
-  dbg(`accepted (${from}) at ${d.x},${d.y}: ${d.paths.join(', ')}`);
+function accept(d) {
   fileDrop.set({ ...d, ts: Date.now() });
 }
 
@@ -63,37 +55,33 @@ export function initFileDrop() {
   started = true;
   window.addEventListener('drop', (e) => {
     const dt = e.dataTransfer;
-    const types = [...(dt?.types || [])];
+    if (!isOsFileDrop(dt)) return;
     let uris = '';
     try { uris = dt?.getData('text/uri-list') || ''; } catch {}
-    dbg(`page drop at ${e.clientX},${e.clientY} types=[${types.join(', ')}] files=${dt?.files?.length ?? 0} uri-list=${JSON.stringify(uris.slice(0, 300))}`);
-    if (!isOsFileDrop(dt)) return;
     const paths = pathsFromUriList(uris);
     if (paths.length) {
       domHandledAt = Date.now();
       pending = null;
-      accept({ x: e.clientX, y: e.clientY, paths }, 'page');
+      accept({ x: e.clientX, y: e.clientY, paths });
       return;
     }
     lastDomDrop = Date.now();
-    if (pending && lastDomDrop - pending.at < PAIR_MS) accept(pending.d, 'wails, after page');
+    if (pending && lastDomDrop - pending.at < PAIR_MS) accept(pending.d);
     pending = null;
   }, true);
   try {
     OnFileDrop((x, y, paths) => {
-      dbg(`wails drop at ${x},${y}: ${(paths || []).join(', ')}`);
       if (!paths || !paths.length) return;
       if (Date.now() - domHandledAt < PAIR_MS) return; // already taken from the page
       const d = { x, y, paths };
       if (Date.now() - lastDomDrop < PAIR_MS) {
         lastDomDrop = 0; // one DOM drop pairs with one Wails drop
-        accept(d, 'wails');
+        accept(d);
       } else {
         pending = { d, at: Date.now() };
       }
     }, true);
-    dbg('listening');
   } catch (err) {
-    dbg('OnFileDrop failed: ' + err);
+    console.error('OnFileDrop failed', err);
   }
 }
