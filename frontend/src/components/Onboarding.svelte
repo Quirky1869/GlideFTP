@@ -43,9 +43,9 @@
     { c1: '#20B2AA', c2: '#5B8AF5', name: 'obColorLagoon' },
     { c1: '#8E5BF5', c2: '#F55BA0', name: 'obColorOrchid' },
   ];
-  // Name shown right of "Colour": the chosen swatch, else "custom"
+  // Name shown right of "Colour": the chosen swatch, else nothing
   $: chosen = [...COLORS, ...GRADIENTS].find(c => isCurrent(c, s));
-  $: chosenName = !chosen ? $t('obColorCustom')
+  $: chosenName = !chosen ? ''
     : chosen === COLORS[0] ? `${$t(chosen.name)} (${$t('themeDefaultTag')})` : $t(chosen.name);
   const same = (a, b) => (a || '').toLowerCase() === (b || '').toLowerCase();
   function isCurrent(col, st) {
@@ -197,6 +197,7 @@
                 </div>
               </div>
             {/each}
+            <div class="ob-text small ob-more-colors">{$t('obMoreColors')}</div>
           </div>
           <div class="ob-row">
             <span class="ob-label">{$t('animations')}</span>
@@ -207,7 +208,6 @@
             </div>
           </div>
           <div class="ob-text small">{$t('obAnimationsText')}</div>
-          <div class="ob-text small">{$t('obMoreColors')}</div>
         {:else}
           <div class="ob-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg></div>
           <div class="ob-q">{$t('obSearchTitle')}</div>
@@ -315,6 +315,7 @@
 .ob-color-line { display: flex; align-items: center; gap: 12px; }
 .ob-sub { width: 70px; text-align: left; font-size: 12px; color: var(--text-secondary); }
 .ob-swatches { display: flex; gap: 8px; }
+.ob-more-colors { align-self: center; text-align: center; margin-top: 2px; }
 .ob-swatch {
   width: 34px;
   height: 34px;

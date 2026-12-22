@@ -781,7 +781,6 @@ export default {
   obColorSunset: 'Sunset',
   obColorLagoon: 'Lagoon',
   obColorOrchid: 'Orchid',
-  obColorCustom: 'Custom',
   obMoreColors: 'More colors in Settings > Appearance > Color.',
   obSearchTitle: 'Faster searches on your servers?',
   obSearchText: 'GlideFTP can remember on this computer the remote folders you browse, so your next searches find files in a few seconds. Off by default.',

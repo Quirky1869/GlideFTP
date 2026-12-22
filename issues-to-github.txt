@@ -2221,10 +2221,11 @@ with the sliding pill, applied at once), step 2 appearance (ThemeSelect,
 accent colour = ready-made square swatches on two lines, "Plain" (Blue =
 default, Violet, Pink, Mint, Orange) and "Gradients" at 135° (Nebula,
 Sunset, Lagoon, Orchid), applied at once, the chosen one with a ring and a
-tick, its name shown right of "Colour" ("Custom" for any other colour),
+tick, its name shown right of "Colour" (nothing for any other colour),
 and on Finish the colour picked there joins the colour picker's recent
 colours / gradients (utils/colorHistory.js, shared with ColorPicker.svelte;
-not when nothing was picked or the step was skipped), "More colors in Settings > Appearance > Color"; animations Yes / No
+not when nothing was picked or the step was skipped), "More colors in
+Settings > Appearance > Color" right under the swatches; animations Yes / No
 and a note on resources), step 3 search index (Turn on
 / Don't turn on, "Details" opens SearchIndexModal in info mode, "you can
 change all of this later in the Settings"). Every choice is saved at once
