@@ -1,6 +1,6 @@
 package sites
 
-// FileZilla site import (v1.8.2 #187): the XML of FileZilla's site manager
+// FileZilla site import (v1.8.2 #185): the XML of FileZilla's site manager
 // ("File > Export" or sitemanager.xml). Sites can sit in nested <Folder>
 // elements, whose name is the element's own text. Mapping:
 //   Protocol  0 FTP (explicit TLS if available) -> ftp, no encryption

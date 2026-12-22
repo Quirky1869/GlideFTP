@@ -81,7 +81,7 @@
   $: pendingCount = $transfers.filter(j => j.status === 'pending' || j.status === 'running').length;
 
   let showSearchIndexIntro = false;
-  let showOnboarding = false; // first steps window (v1.8.2 #184)
+  let showOnboarding = false; // first steps window (v1.8.2 #182)
   async function answerSearchIndexIntro(enable) {
     showSearchIndexIntro = false;
     await saveSettings({ ...get(settings), searchIndexEnabled: enable, searchIndexAsked: true });
@@ -93,7 +93,7 @@
     refreshSecurity();
     startSecurityWatch();
     const s = await loadSettings();
-    // Very first launch on this computer: the first steps window (#184),
+    // Very first launch on this computer: the first steps window (#182),
     // which also asks about the search index. Else, the search index
     // explanation once if it was never answered.
     if (s && !s.onboardingDone) showOnboarding = true;
@@ -171,7 +171,7 @@
       return;
     }
     // Ctrl+S = saved sites, Ctrl+J = transfer queue, Ctrl+, = Settings
-    // (v1.8.2 #182): each one opens / closes its window or panel, like the
+    // (v1.8.2 #181): each one opens / closes its window or panel, like the
     // top bar buttons; also from a field. Not while a confirmation or other
     // window is on top (the F1 window is simply closed first). Ctrl+S is
     // ignored while typing in the Sites window, where it would close the
@@ -292,7 +292,7 @@
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M10 13h4M8 16h8"/></svg>
       </button>
-      <!-- Test button (#184): opens the first steps window. To be put in a
+      <!-- Test button (#182): opens the first steps window. To be put in a
            comment (not deleted) when the user asks, at the latest before
            publishing v1.8.2; reactivated on request (see CLAUDE.md). -->
       <button

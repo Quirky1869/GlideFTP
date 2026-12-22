@@ -1,6 +1,6 @@
 // Svelte action for a small dialog of buttons shown over another window
 // (Sites window: "Connection already active", password prompt - v1.8.2
-// #182). Opening it does not move the focus by itself, so the keys kept
+// #181). Opening it does not move the focus by itself, so the keys kept
 // acting on the window below: this action
 //  - focuses the first enabled button when it opens (option focus: false
 //    when a field of the dialog takes the focus itself),

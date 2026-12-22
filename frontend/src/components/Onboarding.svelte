@@ -1,5 +1,5 @@
 <script>
-  // First steps window (v1.8.2 #184): shown once, on the very first launch
+  // First steps window (v1.8.2 #182): shown once, on the very first launch
   // on this computer (setting onboardingDone, never after an update - see
   // internal/settings Load). 3 steps: language, appearance (theme +
   // animations), search index. Every choice is applied and saved at once;

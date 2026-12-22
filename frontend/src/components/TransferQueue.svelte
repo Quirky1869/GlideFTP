@@ -196,7 +196,7 @@
     qdMenu = null;
   }
 
-  // A check box keeps the menu open (v1.8.2 #181): closing it in the same
+  // A check box keeps the menu open (v1.8.2 #180): closing it in the same
   // click meant the tick was never seen (Svelte no longer updates a block
   // that is closing), and both boxes can now be ticked in a row. The
   // actions below (one choice) still close it.

@@ -55,7 +55,7 @@ type Settings struct {
 	// popup has been answered on this device.
 	SearchIndexEnabled bool `json:"searchIndexEnabled"`
 	SearchIndexAsked   bool `json:"searchIndexAsked"`
-	// First steps window (v1.8.2 #184): language, theme + animations, search
+	// First steps window (v1.8.2 #182): language, theme + animations, search
 	// index, shown once on the very first launch. A settings file written by
 	// an older version has no such key: Load counts it as done (an update
 	// never shows it).

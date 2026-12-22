@@ -1,10 +1,10 @@
 <script>
-  // Site import summary (v1.8.2 #186): what the chosen file holds, before
+  // Site import summary (v1.8.2 #184): what the chosen file holds, before
   // anything is created. One line per site, grouped by folder, checked by
   // default except the sites already saved (same protocol, host, port and
   // user: greyed, never imported twice). Tags: "already saved", "no
   // password" (normal sites of a plain export: the password is typed later),
-  // "not supported" (FileZilla XML, #187: a protocol or login GlideFTP lacks).
+  // "not supported" (FileZilla XML, #185: a protocol or login GlideFTP lacks).
   // A folder's check box = all the sites inside it. Passwords stay in Go.
   import { t } from '../i18n/index.js';
   import { jellyZoom } from '../utils/motion.js';

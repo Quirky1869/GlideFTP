@@ -23,7 +23,7 @@
   let editMode = false;
   let confirmDeleteId = null;
 
-  // Drag-and-drop reordering (sites, and folders since v1.8.2 #185)
+  // Drag-and-drop reordering (sites, and folders since v1.8.2 #183)
   let reorderMode = false;
   let dragSiteId = null;
   let dragOverSiteId = null;
@@ -31,7 +31,7 @@
   let dragOverFolder = null;   // folder row under the dragged item
   let dragOverRoot = false;    // "move out of the folders" strip
 
-  // Folders (v1.8.2 #185): paths "Work/Clients" from Go (site-folders.json +
+  // Folders (v1.8.2 #183): paths "Work/Clients" from Go (site-folders.json +
   // the sites' folders), folded ones remembered per device, one folder row
   // can be selected (its view on the right: new site here, rename, delete).
   let folders = [];
@@ -336,7 +336,7 @@
     closeEditForm(() => { editMode = false; form = emptyForm(); selectedSite = null; });
   }
 
-  // Keyboard (v1.8.2 #182, with Ctrl+S): Up / Down walk through the saved
+  // Keyboard (v1.8.2 #181, with Ctrl+S): Up / Down walk through the saved
   // sites, Enter connects to the selected one like its quick connect arrow.
   // Not while typing in a field, editing a site (Enter), reordering,
   // choosing the sites to export, or with one of this window's dialogs or a
@@ -344,7 +344,7 @@
   // has the focus after Ctrl+S must not move its own selection too.
   // Not listed in the F1 window (user's choice).
   let siteItemsEl;
-  // Folders (#185): rows = folders + sites; Right / Left unfold / fold a
+  // Folders (#183): rows = folders + sites; Right / Left unfold / fold a
   // folder (or go to its first item / to the parent folder), Enter on a
   // folder folds / unfolds it. While a site is edited only sites are walked.
   function selectFolder(p) {
@@ -522,7 +522,7 @@
     dragOverRoot = false;
   }
 
-  // ── Folder dialogs (#185) ──
+  // ── Folder dialogs (#183) ──
   // { mode: 'create' | 'rename', path (rename), parent, name, error }
   let folderDialog = null;
   // { path, count } while asking what to do with its sites
@@ -862,7 +862,7 @@
     }
   }
 
-  // Import (v1.8.2 #186): the file is read first, then the summary window
+  // Import (v1.8.2 #184): the file is read first, then the summary window
   // (ImportSummaryModal) lists its sites to check before anything is created.
   let importPreview = null; // { format, entries }
   function importError(e) {
@@ -1589,12 +1589,12 @@
   </div>
 {/if}
 
-<!-- Import summary (#186) -->
+<!-- Import summary (#184) -->
 {#if importPreview}
   <ImportSummaryModal preview={importPreview} onConfirm={confirmImport} onCancel={cancelImport} />
 {/if}
 
-<!-- New folder / rename or move a folder (#185) -->
+<!-- New folder / rename or move a folder (#183) -->
 {#if folderDialog}
   <div class="pwd-overlay">
     <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" style="width: 380px" use:trapFocus use:dialogKeys={{ onEscape: () => folderDialog = null, focus: false }}>
@@ -1627,7 +1627,7 @@
   </div>
 {/if}
 
-<!-- Delete a folder that holds sites (#185) -->
+<!-- Delete a folder that holds sites (#183) -->
 {#if folderDelete}
   <div class="pwd-overlay">
     <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" style="width: 400px" use:trapFocus use:dialogKeys={{ onEscape: () => folderDelete = null }}>
@@ -2196,7 +2196,7 @@ input:focus, select:focus, textarea:focus { border-color: var(--accent); }
 .export-checkbox.partial {
   border-color: var(--accent);
 }
-/* Partly checked folder: a dash, so it never looks unchecked (#185) */
+/* Partly checked folder: a dash, so it never looks unchecked (#183) */
 .export-checkbox.partial::after {
   content: '';
   width: 8px;

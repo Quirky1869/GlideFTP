@@ -1,6 +1,6 @@
 // Recent accent colours of the colour picker (Settings > Appearance >
 // Colour): last 8 plain colours and last 8 gradients, in localStorage.
-// Shared by ColorPicker.svelte and the first steps window (v1.8.2 #184),
+// Shared by ColorPicker.svelte and the first steps window (v1.8.2 #182),
 // whose final colour is added too. Hex values are kept lower case, like the
 // picker writes them.
 export const HISTORY_KEY = 'glideftp_color_history';

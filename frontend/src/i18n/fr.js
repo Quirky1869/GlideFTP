@@ -818,7 +818,7 @@ export default {
   lockResetConfirm: 'Supprimer les mots de passe et réinitialiser',
   lockResetDone: 'Mot de passe maître réinitialisé. Les mots de passe enregistrés de vos sites ont été supprimés.',
   appLocked: 'GlideFTP est verrouillé.',
-  // Fenêtre des premiers pas (v1.8.2 #184)
+  // Fenêtre des premiers pas (v1.8.2 #182)
   obTitle: 'Bienvenue dans GlideFTP',
   obStep: 'Étape {n} sur {total}',
   obLanguageText: 'Choose your language / Choisissez votre langue',

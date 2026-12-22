@@ -1,6 +1,6 @@
 <script>
   // Light theme warning, the "flashbang mode" joke (Settings > Theme and the
-  // first steps window, v1.8.2 #184). onAnswer(true) = go light, false =
+  // first steps window, v1.8.2 #182). onAnswer(true) = go light, false =
   // stay. Escape answers No and stays here (must not close what is below).
   import { t } from '../i18n/index.js';
   import { jellyZoom } from '../utils/motion.js';

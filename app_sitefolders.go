@@ -1,6 +1,6 @@
 package main
 
-// Folders of the site manager (v1.8.2 #185), storage in internal/sites/folders.go.
+// Folders of the site manager (v1.8.2 #183), storage in internal/sites/folders.go.
 // Errors sent to the frontend are keys: folder_invalid_name, folder_exists,
 // folder_into_itself.
 

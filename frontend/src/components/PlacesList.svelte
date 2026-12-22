@@ -29,7 +29,7 @@
 </script>
 
 <!-- Unrolls from the top down when it opens, rolls back up when it closes
-     (the other way round when it opens upwards) - v1.8.2 #179. |global:
+     (the other way round when it opens upwards) - v1.8.2 #168. |global:
      the parent's {#if} creates and removes the whole component. -->
 <div
   class="places"

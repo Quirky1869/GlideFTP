@@ -1,4 +1,4 @@
-// Folders of the site manager (v1.8.2 #185): the saved sites + the folder
+// Folders of the site manager (v1.8.2 #183): the saved sites + the folder
 // paths ("Work/Clients") turned into the rows shown in the list. No display
 // here, so it can be tested on its own.
 // Order: inside a folder, its sub-folders first (alphabetical, compareNames),

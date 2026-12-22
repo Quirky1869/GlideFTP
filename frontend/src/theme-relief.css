@@ -1,4 +1,4 @@
-/* ── Relief theme « Argile nuit » / « Argile jour » (v1.8.2 #180) ────────────────────────────────────
+/* ── Relief theme « Argile nuit » / « Argile jour » (v1.8.2 #179) ────────────────────────────────────
    Soft embossed look: every surface has the same colour as the background
    and stands out only by its two shadows (dark bottom-right, light top-left);
    fields, the selected row and the active tab are pressed in (inset
@@ -59,7 +59,7 @@
   color-scheme: dark;
 }
 
-/* ── Relief theme, light « Argile jour » (v1.8.2 #180) ──────────────────
+/* ── Relief theme, light « Argile jour » (v1.8.2 #179) ──────────────────
    Same rules as the dark one (every selector below covers both), only the
    colours and the two lights change: pale grey surface, white light on the
    top-left, blue-grey shade on the bottom-right. */
@@ -787,7 +787,7 @@ html:is([data-theme="relief"], [data-theme="relief-light"]) .port-stepper .port-
   box-shadow: var(--relief-out-sm) !important;
 }
 
-/* [R10-1] Sites window toolbar (3 buttons since the folders, #185): one
+/* [R10-1] Sites window toolbar (3 buttons since the folders, #183): one
    line, compact square buttons. */
 html:is([data-theme="relief"], [data-theme="relief-light"]) .site-list-toolbar .new-site-btn,
 html:is([data-theme="relief"], [data-theme="relief-light"]) .reorder-toggle-btn {

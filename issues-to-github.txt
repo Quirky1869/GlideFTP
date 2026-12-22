@@ -2064,7 +2064,7 @@ status CSS class (colours) still uses the raw value.
 
 ---
 
-#180
+#179
 Title: [Feature] "Night clay" and "Day clay" themes (embossed look)
 Labels: enhancement, ui, theme
 Version fixed: v1.8.2
@@ -2119,7 +2119,7 @@ removed on its own.
 
 ---
 
-#181
+#180
 Title: [Bug] Queue menu check boxes close the menu before the tick shows
 Labels: bug, ui
 Version fixed: v1.8.2
@@ -2142,7 +2142,7 @@ click outside or Escape closes it as before.
 
 ---
 
-#182
+#181
 Title: [Feature] Keyboard shortcuts for the saved sites, the queue and the Settings
 Labels: enhancement, ui
 Version fixed: v1.8.2
@@ -2189,7 +2189,7 @@ unless it already moved on (password prompt opened by Keep).
 
 ---
 
-#184
+#182
 Title: [Feature] "First steps" window at the very first launch
 Labels: enhancement, ui
 Version fixed: v1.8.2
@@ -2246,7 +2246,7 @@ floating surfaces list (style.css) and the Argile popup list.
 
 ---
 
-#185
+#183
 Title: [UX] Folders in the site manager
 Labels: enhancement, sites
 Version fixed: v1.8.2
@@ -2296,7 +2296,7 @@ selection). filterSitesByIDs now always returns a copy.
 
 ---
 
-#186
+#184
 Title: [UX] Import sites: see and choose what the file holds first
 Labels: enhancement, sites
 Version fixed: v1.8.2
@@ -2329,7 +2329,7 @@ filter is now "Sites GlideFTP (*.json, *.gfe)".
 
 ---
 
-#187
+#185
 Title: [UX] Import sites from a FileZilla export (XML)
 Labels: enhancement, sites
 Version fixed: v1.8.2
@@ -2354,7 +2354,7 @@ keyring at import); encoding="crypt" (FileZilla master password) -> no
 password. Comments -> note, RemoteDir ("1 0 4 home 4 user") -> /home/user,
 missing port -> 21 / 22. Tests: internal/sites/filezilla_test.go (built on
 a real 3.72 export) and app_import_test.go.
-The file goes through the import summary (#186): format label "XML",
+The file goes through the import summary (#184): format label "XML",
 "not supported" sites greyed with the reason on hover, never imported.
 The file dialog offers "*.json, *.gfe, *.xml", "Sites GlideFTP" and
 "Sites FileZilla (*.xml)" (the only place the app names FileZilla,

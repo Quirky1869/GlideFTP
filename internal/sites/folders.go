@@ -1,6 +1,6 @@
 package sites
 
-// Folders of the site manager (v1.8.2 #185). A site keeps its folder as a
+// Folders of the site manager (v1.8.2 #183). A site keeps its folder as a
 // path ("Work/Clients", "" = no folder). The folder list itself lives in
 // site-folders.json so empty folders are kept; sites.json stays a plain
 // array, which older GlideFTP versions can still read. Folders are shown in

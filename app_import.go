@@ -11,7 +11,7 @@ import (
 	"GlideFTP/internal/sites"
 )
 
-// Site import summary (v1.8.2 #186, FileZilla XML #187): the file is read first (PreviewImport),
+// Site import summary (v1.8.2 #184, FileZilla XML #185): the file is read first (PreviewImport),
 // the frontend shows what it holds (sites already saved, sites without a
 // password) as a checkable list, then ConfirmImport creates the chosen ones.
 // The parsed sites, passwords included, stay here between the two calls:
@@ -58,7 +58,7 @@ func needsPassword(authType string) bool {
 }
 
 // parseImportFile reads a GlideFTP export (plain JSON or .gfe) or a
-// FileZilla one (XML, v1.8.2 #187). unsupported[i] = why site i can't be
+// FileZilla one (XML, v1.8.2 #185). unsupported[i] = why site i can't be
 // imported ("" = it can), only for FileZilla.
 func parseImportFile(path, passphrase string) (string, []sites.Site, []string, error) {
 	data, err := os.ReadFile(path)

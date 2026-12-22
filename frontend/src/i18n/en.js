@@ -818,7 +818,7 @@ export default {
   lockResetConfirm: 'Delete the passwords and reset',
   lockResetDone: 'Master password reset. Your sites\' stored passwords were deleted.',
   appLocked: 'GlideFTP is locked.',
-  // First steps window (v1.8.2 #184)
+  // First steps window (v1.8.2 #182)
   obTitle: 'Welcome to GlideFTP',
   obStep: 'Step {n} of {total}',
   obLanguageText: 'Choose your language / Choisissez votre langue',

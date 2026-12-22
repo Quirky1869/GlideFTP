@@ -39,7 +39,7 @@
     open = true;
     await tick();
     // A parent with backdrop-filter / transform (glass themes: the first
-    // steps window, #184) becomes the reference of position: fixed, so the
+    // steps window, #182) becomes the reference of position: fixed, so the
     // list landed offset: measure where it really is and shift it back.
     if (menu) {
       const m = menu.getBoundingClientRect();
