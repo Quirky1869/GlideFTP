@@ -474,6 +474,7 @@ export namespace sites {
 	    sshKeyPath: string;
 	    remoteDir: string;
 	    note: string;
+	    folder?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Site(source);
@@ -493,6 +494,7 @@ export namespace sites {
 	        this.sshKeyPath = source["sshKeyPath"];
 	        this.remoteDir = source["remoteDir"];
 	        this.note = source["note"];
+	        this.folder = source["folder"];
 	    }
 	}
 

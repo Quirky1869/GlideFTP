@@ -1,7 +1,7 @@
 <script>
   import { onDestroy } from 'svelte';
   import { t } from '../i18n/index.js';
-  import { GetSites, CreateSite, UpdateSite, DeleteSite, ReorderSites, BrowseSSHKey, GetKeyringStatus, ExportSitesPlainSelected, ExportSitesEncryptedSelected, OpenImportDialog, DoImportSites, TestConnection } from '../../wailsjs/go/main/App.js';
+  import { GetSites, CreateSite, UpdateSite, DeleteSite, GetSiteFolders, CreateSiteFolder, MoveSiteFolder, DeleteSiteFolder, MoveSite, BrowseSSHKey, GetKeyringStatus, ExportSitesPlainSelected, ExportSitesEncryptedSelected, OpenImportDialog, DoImportSites, TestConnection } from '../../wailsjs/go/main/App.js';
   import { connectBySite, connectBySiteWithPassword, addConnection, connections, connectionStatus, refreshRemote } from '../stores/connection.js';
   import { settings, ftpDefaultPort, defaultPortFor } from '../stores/settings.js';
   import { trapFocus } from '../utils/focusTrap.js';
@@ -10,6 +10,7 @@
   import { poofAt } from '../utils/explode.js';
   import { animationsOn } from '../stores/settings.js';
   import { notify, notification } from '../stores/notify.js';
+  import { buildSiteRows, parentFolder, folderName, inFolder, siteIdsIn } from '../utils/siteTree.js';
 
   export let onClose = () => {};
   export let initialSiteId = null; // site selected on open (e.g. just saved from the connection screen)
@@ -21,10 +22,50 @@
   let editMode = false;
   let confirmDeleteId = null;
 
-  // Drag-and-drop reordering
+  // Drag-and-drop reordering (sites, and folders since v1.8.2 #185)
   let reorderMode = false;
   let dragSiteId = null;
   let dragOverSiteId = null;
+  let dragFolder = null;       // folder path being dragged
+  let dragOverFolder = null;   // folder row under the dragged item
+  let dragOverRoot = false;    // "move out of the folders" strip
+
+  // Folders (v1.8.2 #185): paths "Work/Clients" from Go (site-folders.json +
+  // the sites' folders), folded ones remembered per device, one folder row
+  // can be selected (its view on the right: new site here, rename, delete).
+  let folders = [];
+  const CLOSED_KEY = 'glideftp_site_folders_closed';
+  let closedFolders = new Set();
+  try { closedFolders = new Set(JSON.parse(localStorage.getItem(CLOSED_KEY) || '[]')); } catch {}
+  function saveClosed() {
+    closedFolders = new Set(closedFolders);
+    try { localStorage.setItem(CLOSED_KEY, JSON.stringify([...closedFolders])); } catch {}
+  }
+  function toggleFolder(p) {
+    if (closedFolders.has(p)) closedFolders.delete(p); else closedFolders.add(p);
+    saveClosed();
+  }
+  function openAncestors(p) {
+    let changed = false;
+    for (p = p || ''; p; p = parentFolder(p)) if (closedFolders.delete(p)) changed = true;
+    if (changed) saveClosed();
+  }
+  // Folded paths follow a renamed / moved folder
+  function renameClosed(from, to) {
+    const next = new Set();
+    for (const c of closedFolders) next.add(inFolder(c, from) ? to + c.slice(from.length) : c);
+    closedFolders = next;
+    saveClosed();
+  }
+  let selectedFolder = null;
+  $: rows = buildSiteRows(sites, folders, closedFolders);
+  $: folderOptions = buildSiteRows([], folders).map(r => ({ path: r.path, label: '\u00a0\u00a0\u00a0'.repeat(r.depth) + r.name }));
+  $: folderRow = selectedFolder ? buildSiteRows(sites, folders).find(r => r.kind === 'folder' && r.path === selectedFolder) : null;
+  const folderLabel = (p) => (p || '').split('/').join(' / ');
+  function folderError(e) {
+    const k = e?.toString?.() || '';
+    return ['folder_invalid_name', 'folder_exists', 'folder_into_itself'].includes(k) ? $t('sf_' + k) : (k || $t('unknownError'));
+  }
 
   // Keyring availability warning
   let keyringStatus = '';
@@ -181,11 +222,16 @@
       sshKeyPath: '',
       remoteDir: '/',
       note: '',
+      folder: '',
     };
   }
 
   async function loadSites() {
-    sites = await GetSites();
+    const [list, dirs] = await Promise.all([GetSites(), GetSiteFolders()]);
+    sites = list || [];
+    folders = dirs || [];
+    if (selectedSite) selectedSite = sites.find(x => x.id === selectedSite.id) || null;
+    if (selectedFolder && !folders.includes(selectedFolder)) selectedFolder = null;
   }
 
   loadSites().then(() => {
@@ -227,6 +273,8 @@
     if (stayInEdit && selectedSite.id === s.id) return;
     stopCloseAnim();
     swapAnim = stayInEdit;
+    selectedFolder = null;
+    openAncestors(s.folder);
     selectedSite = s;
     form = { ...s };
     editMode = stayInEdit;
@@ -295,81 +343,248 @@
   // has the focus after Ctrl+S must not move its own selection too.
   // Not listed in the F1 window (user's choice).
   let siteItemsEl;
+  // Folders (#185): rows = folders + sites; Right / Left unfold / fold a
+  // folder (or go to its first item / to the parent folder), Enter on a
+  // folder folds / unfolds it. While a site is edited only sites are walked.
+  function selectFolder(p) {
+    if (editMode) { toggleFolder(p); return; }
+    stopCloseAnim();
+    selectedSite = null;
+    form = emptyForm();
+    confirmDeleteId = null;
+    selectedFolder = p;
+  }
+  function rowIndex() {
+    return rows.findIndex(r => r.kind === 'folder' ? r.path === selectedFolder : selectedSite && r.site.id === selectedSite.id);
+  }
+  function selectRow(r) {
+    if (r.kind === 'folder') selectFolder(r.path); else selectSite(r.site);
+  }
   function handleSiteKeys(e) {
-    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp' && e.key !== 'Enter') return;
+    if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight', 'Enter'].includes(e.key)) return;
     if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
     if (e.target?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
     if (reorderMode || exportSelectMode || showExportDialog || showImportPassphrase
-      || showPasswordPrompt || showKeepOrReplace || $notification || !sites.length) return;
+      || showPasswordPrompt || showKeepOrReplace || folderDialog || folderDelete || $notification || !rows.length) return;
+    const i = rowIndex();
+    const row = rows[i];
     if (e.key === 'Enter') {
       // A button of this window that has the focus keeps its own Enter
       if (e.target?.closest?.('.modal button')) return;
+      if (row?.kind === 'folder' && !editMode) {
+        e.preventDefault(); e.stopPropagation();
+        toggleFolder(row.path);
+        return;
+      }
       if (editMode || confirmDeleteId || !selectedSite || connecting) return;
       e.preventDefault();
       e.stopPropagation();
       connectToSite(selectedSite.id);
       return;
     }
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
+      if (editMode || !row) return;
+      e.preventDefault(); e.stopPropagation();
+      if (e.key === 'ArrowRight') {
+        if (row.kind !== 'folder') return;
+        if (!row.open) toggleFolder(row.path);
+        else if (rows[i + 1] && rows[i + 1].depth > row.depth) { selectRow(rows[i + 1]); scrollToRow(i + 1); }
+      } else if (row.kind === 'folder' && row.open) {
+        toggleFolder(row.path);
+      } else {
+        const parent = row.kind === 'folder' ? parentFolder(row.path) : (row.site.folder || '');
+        if (parent) { selectFolder(parent); scrollToRow(rows.findIndex(r => r.kind === 'folder' && r.path === parent)); }
+      }
+      return;
+    }
     e.preventDefault();
     e.stopPropagation();
-    const i = selectedSite ? sites.findIndex(s => s.id === selectedSite.id) : -1;
-    let next;
-    if (i < 0) next = e.key === 'ArrowDown' ? 0 : sites.length - 1;
-    else next = Math.max(0, Math.min(sites.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
-    if (next === i) return;
-    selectSite(sites[next]);
-    siteItemsEl?.querySelectorAll('.site-item')[next]?.scrollIntoView({ block: 'nearest' });
+    const step = e.key === 'ArrowDown' ? 1 : -1;
+    let next = i < 0 ? (step > 0 ? 0 : rows.length - 1) : i + step;
+    while (editMode && rows[next]?.kind === 'folder') next += step;
+    if (next < 0 || next >= rows.length || next === i) return;
+    selectRow(rows[next]);
+    scrollToRow(next);
+  }
+  function scrollToRow(i) {
+    siteItemsEl?.querySelectorAll('.site-item')[i]?.scrollIntoView({ block: 'nearest' });
   }
   window.addEventListener('keydown', handleSiteKeys, true);
   onDestroy(() => window.removeEventListener('keydown', handleSiteKeys, true));
 
   function toggleReorderMode() {
     reorderMode = !reorderMode;
-    dragSiteId = null;
-    dragOverSiteId = null;
+    handleSiteDragEnd();
   }
 
   function handleSiteDragStart(e, site) {
     dragSiteId = site.id;
+    dragFolder = null;
     e.dataTransfer.effectAllowed = 'move';
     e.dataTransfer.setData('text/plain', site.id);
   }
 
+  function handleFolderDragStart(e, path) {
+    dragFolder = path;
+    dragSiteId = null;
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', path);
+  }
+
+  // A folder can't go inside itself or one of its sub-folders
+  const folderDropOk = (target) => !dragFolder || !inFolder(target, dragFolder);
+
   function handleSiteDragOver(e, site) {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'move';
-    dragOverSiteId = site.id !== dragSiteId ? site.id : null;
+    dragOverFolder = null;
+    dragOverRoot = false;
+    dragOverSiteId = site.id !== dragSiteId && folderDropOk(site.folder || '\u0000') ? site.id : null;
   }
 
   function handleSiteDragLeave(site) {
     if (dragOverSiteId === site.id) dragOverSiteId = null;
   }
 
+  function handleFolderDragOver(e, path) {
+    if (!folderDropOk(path)) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    dragOverSiteId = null;
+    dragOverRoot = false;
+    dragOverFolder = path;
+  }
+
+  function handleRootDragOver(e) {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    dragOverSiteId = null;
+    dragOverFolder = null;
+    dragOverRoot = true;
+  }
+
+  // Moves what is dragged into folder (before the site beforeId, or last)
+  async function dropInto(folder, beforeId = '') {
+    const siteId = dragSiteId, moving = dragFolder;
+    handleSiteDragEnd();
+    try {
+      if (siteId) {
+        await MoveSite(siteId, folder, beforeId);
+      } else if (moving) {
+        const to = folder ? folder + '/' + folderName(moving) : folderName(moving);
+        if (to === moving) return;
+        await MoveSiteFolder(moving, to);
+        renameClosed(moving, to);
+        if (selectedFolder && inFolder(selectedFolder, moving)) selectedFolder = to + selectedFolder.slice(moving.length);
+      }
+      openAncestors(folder);
+      await loadSites();
+    } catch (err) {
+      notify(folderError(err), 'error');
+    }
+  }
+
   async function handleSiteDrop(e, targetSite) {
     e.preventDefault();
-    dragOverSiteId = null;
-    const fromId = dragSiteId;
-    dragSiteId = null;
-    if (!fromId || fromId === targetSite.id) return;
-    const fromIdx = sites.findIndex(s => s.id === fromId);
-    const toIdx = sites.findIndex(s => s.id === targetSite.id);
-    if (fromIdx === -1 || toIdx === -1) return;
-    const reordered = [...sites];
-    const [moved] = reordered.splice(fromIdx, 1);
-    reordered.splice(toIdx, 0, moved);
-    sites = reordered;
-    await ReorderSites(sites.map(s => s.id));
+    if (dragSiteId === targetSite.id) { handleSiteDragEnd(); return; }
+    if (!folderDropOk(targetSite.folder || '\u0000')) { handleSiteDragEnd(); return; }
+    if (!dragSiteId) { await dropInto(targetSite.folder || ''); return; }
+    // From another folder: added at the end of the target's folder. Same
+    // folder: reordered, taking the target's place (dragged downwards = after
+    // it, upwards = before it).
+    const from = sites.find(x => x.id === dragSiteId);
+    const folder = targetSite.folder || '';
+    if (!from || (from.folder || '') !== folder) { await dropInto(folder); return; }
+    const fromIdx = sites.indexOf(from);
+    const toIdx = sites.findIndex(x => x.id === targetSite.id);
+    let before = targetSite.id;
+    if (fromIdx < toIdx) before = sites.slice(toIdx + 1).find(x => x.id !== from.id)?.id || '';
+    await dropInto(folder, before);
+  }
+
+  async function handleFolderDrop(e, path) {
+    e.preventDefault();
+    if (!folderDropOk(path)) { handleSiteDragEnd(); return; }
+    await dropInto(path);
+  }
+
+  async function handleRootDrop(e) {
+    e.preventDefault();
+    await dropInto('');
   }
 
   function handleSiteDragEnd() {
     dragSiteId = null;
     dragOverSiteId = null;
+    dragFolder = null;
+    dragOverFolder = null;
+    dragOverRoot = false;
   }
 
-  function newSite() {
+  // ── Folder dialogs (#185) ──
+  // { mode: 'create' | 'rename', path (rename), parent, name, error }
+  let folderDialog = null;
+  // { path, count } while asking what to do with its sites
+  let folderDelete = null;
+  function openNewFolder(parent = selectedFolder ?? selectedSite?.folder ?? '') {
+    folderDialog = { mode: 'create', parent: parent || '', name: '', error: '' };
+  }
+  function openRenameFolder(path) {
+    folderDialog = { mode: 'rename', path, parent: parentFolder(path), name: folderName(path), error: '' };
+  }
+  // Where a folder being renamed may go: not inside itself
+  $: dialogParents = folderDialog?.mode === 'rename'
+    ? folderOptions.filter(o => !inFolder(o.path, folderDialog.path))
+    : folderOptions;
+  async function confirmFolderDialog() {
+    const d = folderDialog;
+    if (!d) return;
+    const name = d.name.trim();
+    try {
+      if (d.mode === 'create') {
+        const p = await CreateSiteFolder(d.parent, name);
+        openAncestors(p);
+        folderDialog = null;
+        await loadSites();
+        if (!editMode) selectFolder(p);
+      } else {
+        if (!name || name.includes('/')) throw 'folder_invalid_name';
+        const to = d.parent ? d.parent + '/' + name : name;
+        if (to !== d.path) {
+          await MoveSiteFolder(d.path, to);
+          renameClosed(d.path, to);
+          if (selectedFolder && inFolder(selectedFolder, d.path)) selectedFolder = to + selectedFolder.slice(d.path.length);
+          openAncestors(to);
+        }
+        folderDialog = null;
+        await loadSites();
+      }
+    } catch (e) {
+      folderDialog = { ...d, error: folderError(e) };
+    }
+  }
+  async function askDeleteFolder(path) {
+    const count = siteIdsIn(sites, path).length;
+    if (!count) { await deleteFolder(path, true); return; }
+    folderDelete = { path, count };
+  }
+  async function deleteFolder(path, keepSites) {
+    folderDelete = null;
+    try {
+      await DeleteSiteFolder(path, keepSites);
+      if (selectedFolder && inFolder(selectedFolder, path)) selectedFolder = null;
+      await loadSites();
+    } catch (e) {
+      notify(folderError(e), 'error');
+    }
+  }
+
+  // A new site goes into the selected folder, or the selected site's folder
+  function newSite(folder = selectedFolder ?? selectedSite?.folder ?? '') {
     stopCloseAnim();
     selectedSite = null;
-    form = emptyForm();
+    selectedFolder = null;
+    form = { ...emptyForm(), folder: folder || '' };
     editMode = true;
   }
 
@@ -391,6 +606,7 @@
     } else {
       await CreateSite(toSave);
     }
+    openAncestors(toSave.folder);
     await loadSites();
     closeForm();
   }
@@ -560,6 +776,7 @@
     stopCloseAnim();
     editMode = false;
     selectedSite = null;
+    selectedFolder = null;
     reorderMode = false;
     exportSelectedIds = new Set(sites.map(s => s.id));
     exportSelectMode = true;
@@ -585,6 +802,18 @@
     exportSelectedIds = new Set(exportSelectedIds);
     if (exportSelectedIds.has(id)) exportSelectedIds.delete(id);
     else exportSelectedIds.add(id);
+  }
+
+  // A folder's check box = all the sites inside it (sub-folders included)
+  function folderCheck(path, selected) {
+    const ids = siteIdsIn(sites, path);
+    const n = ids.filter(id => selected.has(id)).length;
+    return { ids, all: ids.length > 0 && n === ids.length, partial: n > 0 && n < ids.length };
+  }
+  function toggleExportFolder(path) {
+    const { ids, all } = folderCheck(path, exportSelectedIds);
+    exportSelectedIds = new Set(exportSelectedIds);
+    for (const id of ids) { if (all) exportSelectedIds.delete(id); else exportSelectedIds.add(id); }
   }
 
   function toggleExportAll() {
@@ -720,9 +949,18 @@
           </button>
         {:else}
           <div class="site-list-toolbar">
-            <button class="new-site-btn" on:click={newSite}>
+            <button class="new-site-btn" on:click={() => newSite()}>
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               {$t('newSite')}
+            </button>
+            <button
+              type="button"
+              class="reorder-toggle-btn"
+              on:click={() => openNewFolder()}
+              title={$t('sfNewFolder')}
+              aria-label={$t('sfNewFolder')}
+            >
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><line x1="12" y1="10.5" x2="12" y2="15.5"/><line x1="9.5" y1="13" x2="14.5" y2="13"/></svg>
             </button>
             <button
               type="button"
@@ -747,10 +985,49 @@
              list (a scrollbar flashed and the window changed size). -->
         <div class="site-items" bind:this={siteItemsEl} use:slidingPill={{ item: '.site-item', pill: '.site-pill' }}>
         <span class="site-pill" aria-hidden="true"></span>
-        {#each sites as site (site.id)}
+        {#each rows as row (row.kind === 'folder' ? 'f:' + row.path : 's:' + row.site.id)}
+          {#if row.kind === 'folder'}
+            {@const fc = exportSelectMode ? folderCheck(row.path, exportSelectedIds) : null}
+            <div
+              class="site-item folder-row"
+              style="padding-left: {10 + row.depth * 14}px"
+              class:active={!exportSelectMode && !editMode && selectedFolder === row.path}
+              class:export-selectable={exportSelectMode}
+              class:reorder-mode={reorderMode}
+              class:drag-over={dragOverFolder === row.path}
+              draggable={reorderMode}
+              on:dragstart={(e) => handleFolderDragStart(e, row.path)}
+              on:dragover={reorderMode ? (e) => handleFolderDragOver(e, row.path) : null}
+              on:dragleave={() => { if (dragOverFolder === row.path) dragOverFolder = null; }}
+              on:drop={reorderMode ? (e) => handleFolderDrop(e, row.path) : null}
+              on:dragend={handleSiteDragEnd}
+              on:click={() => {
+                if (reorderMode) { toggleFolder(row.path); return; }
+                if (exportSelectMode) { toggleExportFolder(row.path); return; }
+                if (!editMode && selectedFolder !== row.path) { if (!row.open) toggleFolder(row.path); selectFolder(row.path); }
+                else toggleFolder(row.path);
+              }}
+            >
+              <button type="button" class="folder-chevron" class:open={row.open} tabindex="-1"
+                title={$t('sfToggle')} aria-label={$t('sfToggle')} aria-expanded={row.open}
+                on:click|stopPropagation={() => toggleFolder(row.path)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 6 15 12 9 18"/></svg>
+              </button>
+              {#if exportSelectMode}
+                <span class="export-checkbox" class:checked={fc.all} class:partial={fc.partial} class:empty={!fc.ids.length}>
+                  {#if fc.all}<svg viewBox="0 0 12 12" fill="none" stroke="white" stroke-width="2.5"><polyline points="2,6 5,9 10,3"/></svg>{/if}
+                </span>
+              {/if}
+              <span class="folder-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+              <span class="folder-name">{row.name}</span>
+              <span class="folder-count">{row.count}</span>
+            </div>
+          {:else}
+          {@const site = row.site}
           <div
             class="site-item"
-            class:active={!exportSelectMode && selectedSite?.id === site.id}
+            style="padding-left: {14 + row.depth * 14}px"
+            class:active={!exportSelectMode && !selectedFolder && selectedSite?.id === site.id}
             class:export-selectable={exportSelectMode}
             class:reorder-mode={reorderMode}
             class:drag-over={dragOverSiteId === site.id}
@@ -791,10 +1068,14 @@
               </button>
             {/if}
           </div>
+          {/if}
         {/each}
+        {#if reorderMode && (dragSiteId || dragFolder)}
+          <div class="root-drop" class:drag-over={dragOverRoot} on:dragover={handleRootDragOver} on:dragleave={() => (dragOverRoot = false)} on:drop={handleRootDrop}>{$t('sfDropRoot')}</div>
+        {/if}
         </div>
 
-        {#if sites.length === 0}
+        {#if rows.length === 0}
           <div class="no-sites">{$t('noTransfers')}</div>
         {/if}
       </div>
@@ -813,6 +1094,16 @@
             <div class="form-row">
               <label>{$t('siteName')}</label>
               <input type="text" bind:value={form.name} placeholder="Mon serveur FTP" on:contextmenu={(e) => handleCtxMenu(e, 'name')} />
+            </div>
+
+            <div class="form-row">
+              <label>{$t('sfFolder')}</label>
+              <select bind:value={form.folder}>
+                <option value="">{$t('sfNoFolder')}</option>
+                {#each folderOptions as o (o.path)}
+                  <option value={o.path}>{o.label}</option>
+                {/each}
+              </select>
             </div>
 
             <div class="form-row protocol-row">
@@ -946,6 +1237,9 @@
             <div class="site-view-header">
               <span class="view-name">{selectedSite.name}</span>
               <span class="view-sub">{selectedSite.protocol.toUpperCase()} - {selectedSite.host}:{selectedSite.port}</span>
+              {#if selectedSite.folder}
+                <span class="view-folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>{folderLabel(selectedSite.folder)}</span>
+              {/if}
               {#if selectedSite.note}
                 <div class="view-note-wrap">
                   <p class="view-note">{selectedSite.note}</p>
@@ -988,6 +1282,40 @@
               </div>
             {/if}
           </div>
+
+        {:else if folderRow}
+          {#key folderRow.path}
+          <div class="site-view folder-view" in:jellyZoom|local={{ enabled: $animationsOn, duration: 560 }}>
+            <div class="folder-view-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></div>
+            <div class="site-view-header">
+              <span class="view-name">{folderRow.name}</span>
+              {#if parentFolder(folderRow.path)}
+                <span class="view-folder"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>{folderLabel(parentFolder(folderRow.path))}</span>
+              {/if}
+              <span class="view-sub">{folderRow.count === 0 ? $t('sfEmpty') : (folderRow.count === 1 ? $t('sfSitesOne') : $t('sfSitesMany').replace('{n}', folderRow.count))}</span>
+            </div>
+            <div class="view-actions">
+              <button class="btn-primary" on:click={() => newSite(folderRow.path)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+                {$t('sfNewSiteHere')}
+              </button>
+              <button class="btn-secondary" on:click={() => openNewFolder(folderRow.path)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><line x1="12" y1="10.5" x2="12" y2="15.5"/><line x1="9.5" y1="13" x2="14.5" y2="13"/></svg>
+                {$t('sfNewSubfolder')}
+              </button>
+            </div>
+            <div class="view-actions">
+              <button class="btn-secondary" on:click={() => openRenameFolder(folderRow.path)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                {$t('sfRename')}
+              </button>
+              <button class="btn-danger-outline" on:click={() => askDeleteFolder(folderRow.path)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                {$t('sfDelete')}
+              </button>
+            </div>
+          </div>
+          {/key}
 
         {:else}
           <div class="no-selection" in:jellyZoom|local={{ enabled: $animationsOn, duration: 560 }}>
@@ -1244,6 +1572,54 @@
   </div>
 {/if}
 
+<!-- New folder / rename or move a folder (#185) -->
+{#if folderDialog}
+  <div class="pwd-overlay">
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" style="width: 380px" use:trapFocus use:dialogKeys={{ onEscape: () => folderDialog = null, focus: false }}>
+      <div class="pwd-title">{folderDialog.mode === 'create' ? $t('sfNewFolder') : $t('sfRenameTitle')}</div>
+      <label class="pwd-label" for="sf-name">{$t('sfName')}</label>
+      <input
+        id="sf-name"
+        class="sf-input"
+        type="text"
+        bind:value={folderDialog.name}
+        autofocus
+        on:input={() => { if (folderDialog.error) folderDialog = { ...folderDialog, error: '' }; }}
+        on:keydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); confirmFolderDialog(); } }}
+      />
+      <label class="pwd-label" for="sf-parent">{$t('sfIn')}</label>
+      <select id="sf-parent" class="sf-select" bind:value={folderDialog.parent}>
+        <option value="">{$t('sfNoFolder')}</option>
+        {#each dialogParents as o (o.path)}
+          <option value={o.path}>{o.label}</option>
+        {/each}
+      </select>
+      {#if folderDialog.error}
+        <div class="pwd-error">{folderDialog.error}</div>
+      {/if}
+      <div class="pwd-actions">
+        <button class="btn-primary" disabled={!folderDialog.name.trim()} on:click={confirmFolderDialog}>{folderDialog.mode === 'create' ? $t('sfCreate') : $t('save')}</button>
+        <button class="btn-secondary" on:click={() => folderDialog = null}>{$t('cancel')}</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
+<!-- Delete a folder that holds sites (#185) -->
+{#if folderDelete}
+  <div class="pwd-overlay">
+    <div in:jellyZoom|global={{ enabled: $animationsOn, duration: 900 }} out:jellyZoom|global={{ enabled: $animationsOn }} class="pwd-box" style="width: 400px" use:trapFocus use:dialogKeys={{ onEscape: () => folderDelete = null }}>
+      <div class="pwd-title">{$t('sfDeleteTitle').replace('{name}', folderName(folderDelete.path))}</div>
+      <div class="pwd-site">{folderDelete.count === 1 ? $t('sfDeleteMsgOne') : $t('sfDeleteMsgMany').replace('{n}', folderDelete.count)}</div>
+      <div class="pwd-actions" style="flex-direction: column; gap: 8px; margin-top: 4px;">
+        <button class="btn-primary" style="width: 100%; justify-content: center;" on:click={() => deleteFolder(folderDelete.path, true)}>{$t('sfDeleteKeep')}</button>
+        <button class="btn-danger-outline" style="width: 100%; justify-content: center;" on:click={() => deleteFolder(folderDelete.path, false)}>{$t('sfDeleteAll')}</button>
+        <button class="btn-secondary" style="width: 100%; justify-content: center;" on:click={() => folderDelete = null}>{$t('cancel')}</button>
+      </div>
+    </div>
+  </div>
+{/if}
+
 <style>
 .modal-backdrop {
   position: fixed;
@@ -1259,7 +1635,7 @@
   background: var(--bg-secondary);
   border: 1px solid var(--border);
   border-radius: 10px;
-  width: 780px;
+  width: 840px;
   max-width: 95vw;
   max-height: 85vh;
   display: flex;
@@ -1321,7 +1697,7 @@
 
 .site-items { position: relative; overflow: hidden; }
 .site-list {
-  width: 220px;
+  width: 260px;
   border-right: 1px solid var(--border);
   overflow-y: auto;
   flex-shrink: 0;
@@ -1340,6 +1716,7 @@
   font-size: 13px;
   cursor: pointer;
   font-weight: 500;
+  white-space: nowrap;
   transition: background 0.1s;
 }
 .new-site-btn:hover { background: var(--accent-subtle-bg); }
@@ -1410,8 +1787,90 @@
 :global(html[data-no-anim]) .site-pill:global(.flip-b),
 :global(html[data-no-anim]) .site-pill { transition: none; animation: none; }
 .site-item.reorder-mode { cursor: grab; }
+/* Reorder mode: a row is grabbed anywhere, its text is never selected */
+.site-item.reorder-mode, .site-item.reorder-mode * { user-select: none; -webkit-user-select: none; }
+.site-item.reorder-mode { -webkit-user-drag: element; }
 .site-item.reorder-mode:active { cursor: grabbing; }
 .site-item.drag-over { background: var(--accent-subtle-bg); outline: 2px dashed var(--accent); outline-offset: -2px; }
+
+.folder-row { gap: 6px; }
+.folder-chevron {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  padding: 0;
+  margin-left: -4px;
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.folder-chevron svg { width: 12px; height: 12px; transition: transform 0.18s ease; }
+.folder-chevron.open svg { transform: rotate(90deg); }
+:global(html[data-no-anim]) .folder-chevron svg { transition: none; }
+.folder-icon { display: flex; color: var(--accent); flex-shrink: 0; }
+.folder-icon svg { width: 16px; height: 16px; }
+.folder-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.folder-count {
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg-button);
+  border-radius: 8px;
+  padding: 1px 7px;
+  flex-shrink: 0;
+}
+.export-checkbox.empty { opacity: 0.4; }
+.root-drop {
+  margin: 8px;
+  padding: 10px;
+  border: 2px dashed var(--border);
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+}
+.root-drop.drag-over { border-color: var(--accent); color: var(--text-primary); background: var(--accent-subtle-bg); }
+.view-folder {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.view-folder svg { width: 13px; height: 13px; color: var(--accent); }
+.folder-view-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-subtle-bg);
+  color: var(--accent);
+}
+.folder-view-icon svg { width: 26px; height: 26px; }
+.sf-input, .sf-select {
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-primary);
+  padding: 7px 10px;
+  font-size: 13px;
+  outline: none;
+}
+.sf-input:focus, .sf-select:focus { border-color: var(--accent); }
 
 .drag-handle {
   display: flex;

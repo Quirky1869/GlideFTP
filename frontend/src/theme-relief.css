@@ -786,3 +786,14 @@ html:is([data-theme="relief"], [data-theme="relief-light"]) :is(.num-input, .por
 html:is([data-theme="relief"], [data-theme="relief-light"]) .port-stepper .port-step-btn:disabled {
   box-shadow: var(--relief-out-sm) !important;
 }
+
+/* [R10-1] Sites window toolbar (3 buttons since the folders, #185): one
+   line, compact square buttons. */
+html:is([data-theme="relief"], [data-theme="relief-light"]) .site-list-toolbar .new-site-btn,
+html:is([data-theme="relief"], [data-theme="relief-light"]) .reorder-toggle-btn {
+  height: 34px;
+  min-height: 34px;
+}
+html:is([data-theme="relief"], [data-theme="relief-light"]) .reorder-toggle-btn {
+  width: 34px !important;
+}

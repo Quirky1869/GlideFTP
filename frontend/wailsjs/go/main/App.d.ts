@@ -54,7 +54,11 @@ export function ConnectWithPassword(arg1:string,arg2:string):Promise<connection.
 
 export function CreateSite(arg1:sites.Site):Promise<sites.Site>;
 
+export function CreateSiteFolder(arg1:string,arg2:string):Promise<string>;
+
 export function DeleteSite(arg1:string):Promise<void>;
+
+export function DeleteSiteFolder(arg1:string,arg2:boolean):Promise<void>;
 
 export function DirSize(arg1:string,arg2:boolean,arg3:string):Promise<main.DirSizeResult>;
 
@@ -114,6 +118,8 @@ export function GetSecurityStatus():Promise<main.SecurityStatus>;
 
 export function GetSettings():Promise<settings.Settings>;
 
+export function GetSiteFolders():Promise<Array<string>>;
+
 export function GetSites():Promise<Array<sites.Site>>;
 
 export function GetTransfers():Promise<Array<transfer.Job>>;
@@ -141,6 +147,10 @@ export function LocalRename(arg1:string,arg2:string):Promise<void>;
 export function LocalSearch(arg1:string,arg2:string,arg3:boolean):Promise<Array<fs.FileEntry>>;
 
 export function Lock():Promise<void>;
+
+export function MoveSite(arg1:string,arg2:string,arg3:string):Promise<void>;
+
+export function MoveSiteFolder(arg1:string,arg2:string):Promise<void>;
 
 export function OpenContainingFolder(arg1:string):Promise<void>;
 

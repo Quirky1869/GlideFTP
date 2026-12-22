@@ -40,10 +40,12 @@ type Site struct {
 	SSHKeyPath string         `json:"sshKeyPath"`
 	RemoteDir  string         `json:"remoteDir"`
 	Note       string         `json:"note"`
+	Folder     string         `json:"folder,omitempty"` // "Work/Clients", "" = no folder (folders.go)
 }
 
 type Manager struct {
-	sites []Site
+	sites   []Site
+	folders []string // stored folders, empty ones included (folders.go)
 }
 
 func sitesPath() (string, error) {
@@ -57,6 +59,7 @@ func sitesPath() (string, error) {
 func NewManager() *Manager {
 	m := &Manager{}
 	m.load()
+	m.loadFolders()
 	return m
 }
 
@@ -70,6 +73,9 @@ func (m *Manager) load() {
 		return
 	}
 	json.Unmarshal(data, &m.sites)
+	for i := range m.sites {
+		m.sites[i].Folder = NormalizeFolder(m.sites[i].Folder)
+	}
 }
 
 func (m *Manager) save() error {
@@ -107,15 +113,24 @@ func (m *Manager) GetAll() []Site {
 
 func (m *Manager) Create(s Site) (Site, error) {
 	s.ID = uuid.New().String()
+	s.Folder = NormalizeFolder(s.Folder)
 	m.sites = append(m.sites, s)
-	return s, m.save()
+	if err := m.save(); err != nil {
+		return s, err
+	}
+	return s, m.saveFolders()
 }
 
 func (m *Manager) Update(s Site) error {
 	for i, existing := range m.sites {
 		if existing.ID == s.ID {
+			s.Folder = NormalizeFolder(s.Folder)
+			m.folders = m.Folders() // the old folder stays even if it is now empty
 			m.sites[i] = s
-			return m.save()
+			if err := m.save(); err != nil {
+				return err
+			}
+			return m.saveFolders()
 		}
 	}
 	return nil
@@ -124,8 +139,12 @@ func (m *Manager) Update(s Site) error {
 func (m *Manager) Delete(id string) error {
 	for i, s := range m.sites {
 		if s.ID == id {
+			m.folders = m.Folders() // its folder stays even if it is now empty
 			m.sites = append(m.sites[:i], m.sites[i+1:]...)
-			return m.save()
+			if err := m.save(); err != nil {
+				return err
+			}
+			return m.saveFolders()
 		}
 	}
 	return nil

@@ -94,8 +94,16 @@ export function CreateSite(arg1) {
   return window['go']['main']['App']['CreateSite'](arg1);
 }
 
+export function CreateSiteFolder(arg1, arg2) {
+  return window['go']['main']['App']['CreateSiteFolder'](arg1, arg2);
+}
+
 export function DeleteSite(arg1) {
   return window['go']['main']['App']['DeleteSite'](arg1);
+}
+
+export function DeleteSiteFolder(arg1, arg2) {
+  return window['go']['main']['App']['DeleteSiteFolder'](arg1, arg2);
 }
 
 export function DirSize(arg1, arg2, arg3) {
@@ -214,6 +222,10 @@ export function GetSettings() {
   return window['go']['main']['App']['GetSettings']();
 }
 
+export function GetSiteFolders() {
+  return window['go']['main']['App']['GetSiteFolders']();
+}
+
 export function GetSites() {
   return window['go']['main']['App']['GetSites']();
 }
@@ -268,6 +280,14 @@ export function LocalSearch(arg1, arg2, arg3) {
 
 export function Lock() {
   return window['go']['main']['App']['Lock']();
+}
+
+export function MoveSite(arg1, arg2, arg3) {
+  return window['go']['main']['App']['MoveSite'](arg1, arg2, arg3);
+}
+
+export function MoveSiteFolder(arg1, arg2) {
+  return window['go']['main']['App']['MoveSiteFolder'](arg1, arg2);
 }
 
 export function OpenContainingFolder(arg1) {

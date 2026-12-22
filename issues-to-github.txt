@@ -2263,3 +2263,51 @@ too; ImportSettings always keeps it done. .ob-box added to the glass
 floating surfaces list (style.css) and the Argile popup list.
 
 ---
+
+#185
+Title: [UX] Folders in the site manager
+Labels: enhancement, sites
+Version fixed: v1.8.2
+Description:
+With many saved sites the list became long and hard to read: there was no
+way to group them (work / personal, by client...). Importing from another
+client that groups its sites in folders would also lose that structure.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+Storage (internal/sites/folders.go): a site keeps its folder as a path
+(Site.Folder, "Work/Clients", "" = none, normalised). The folder list
+lives in site-folders.json so empty folders are kept; sites.json stays a
+plain array, so an older GlideFTP version still reads it. Folders() =
+stored folders + the sites' folders + all their parents, sorted.
+CreateFolder(parent, name) (no "/" in a name, no duplicate), MoveFolder
+(rename or move with its sub-folders and sites, never inside itself),
+DeleteFolder(keepSites: the content moves up one level, else its sites
+are deleted with their stored passwords), MoveSite(id, folder, beforeID).
+A folder emptied by a move or a delete stays. Errors are keys
+(folder_invalid_name, folder_exists, folder_into_itself). Bindings in
+app_sitefolders.go. Tests: internal/sites/folders_test.go.
+Frontend: utils/siteTree.js builds the rows (inside a folder its
+sub-folders first in alphabetical order, then its sites in their manual
+order; the sites without a folder at the end). SiteManager.svelte: folder
+rows with a chevron, an icon and the number of sites inside, fold state
+remembered (localStorage glideftp_site_folders_closed). Clicking a folder
+shows its view on the right: "New site here", "New sub-folder", "Rename /
+move", "Delete folder" (with sites inside: keep them, they move up one
+level / delete them too / cancel). "New folder" button next to "New
+site"; a new site or folder goes into the selected folder (or the
+selected site's folder). The site form has a "Folder" list, the site view
+shows the folder. Keyboard: Up / Down walk through folders and sites,
+Right / Left unfold / fold (or go to the first item / the parent folder),
+Enter on a folder folds / unfolds it. Reorder mode (a row is grabbed
+anywhere, its text is never selected): drag a site onto a site of the
+same folder (takes its place: after it when dragged down, before it when
+dragged up), onto a site of another folder or onto a folder (added last
+in that folder),
+drag a folder onto another folder, and a "move out of the folders" strip
+at the bottom while dragging. Export selection: a folder's check box
+selects all its sites (partial state when some are). The exports and the
+import keep each site's folder.
+
+---
