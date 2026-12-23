@@ -292,9 +292,10 @@
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M6 13h.01M18 13h.01M10 13h4M8 16h8"/></svg>
       </button>
-      <!-- Test button (#182): opens the first steps window. To be put in a
-           comment (not deleted) when the user asks, at the latest before
-           publishing v1.8.2; reactivated on request (see CLAUDE.md). -->
+      <!-- Test button (#182): opens the first steps window. Commented out on
+           2026-12-23 before publishing v1.8.2 (user's request); never delete
+           it, uncomment it to test the first steps window again. -->
+      <!--
       <button
         class="topbar-btn shortcuts-btn"
         on:click={() => { showShortcuts = false; showSettings = false; showSiteManager = false; showOnboarding = true; }}
@@ -303,6 +304,7 @@
       >
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
       </button>
+      -->
     </div>
     <div class="topbar-center">
       {#if isConnected}
