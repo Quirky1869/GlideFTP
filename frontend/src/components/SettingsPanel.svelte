@@ -123,12 +123,26 @@
     showDateTip = true;
   }
 
+  // The tip opens beside the "?" (to its right, or its left near the window's
+  // right edge), never under the pointer: on Windows the larger cursor hid
+  // the start of the text when it opened just below the button. Its top edge
+  // is level with the button in the upper half of the window, its bottom
+  // edge in the lower half.
+  const HINT_GAP = 36;      // clear of the pointer resting on the "?"
+  const HINT_MAX_W = 320;   // .hint-tip max-width
   function openHint(e, key, vars = {}) {
     const r = e.currentTarget.getBoundingClientRect();
     const above = r.top > window.innerHeight / 2;
+    const left = r.right + HINT_GAP + HINT_MAX_W > window.innerWidth - 8;
     let text = $t(key);
     for (const [k, v] of Object.entries(vars)) text = text.replace(`{${k}}`, v);
-    hint = { text, x: r.left, y: above ? r.top - 8 : r.bottom + 8, above };
+    hint = {
+      text,
+      x: left ? r.left - HINT_GAP : r.right + HINT_GAP,
+      y: above ? r.bottom + 6 : r.top - 6,
+      above,
+      left,
+    };
   }
   function closeHint() { hint = null; }
 
@@ -1151,7 +1165,7 @@
 {/if}
 
 {#if hint}
-  <div class="hint-tip" class:above={hint.above} style="left: {hint.x}px; top: {hint.y}px">{hint.text}</div>
+  <div class="hint-tip" class:above={hint.above} class:left={hint.left} style="left: {hint.x}px; top: {hint.y}px">{hint.text}</div>
 {/if}
 
 {#if showSearchIndexHelp}
@@ -1543,6 +1557,8 @@ input:focus { border-color: var(--accent); }
   pointer-events: none;
 }
 .hint-tip.above { transform: translateY(-100%); }
+.hint-tip.left { transform: translateX(-100%); }
+.hint-tip.left.above { transform: translate(-100%, -100%); }
 .cache-size { color: var(--text-muted); font-size: 12px; }
 .browse-btn:disabled { opacity: 0.5; cursor: default; }
 

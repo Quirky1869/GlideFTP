@@ -2384,3 +2384,26 @@ When the rename ended because another field was clicked (blur saves),
 that field keeps the focus.
 
 ---
+
+#187
+Title: [Bug] Settings help tips hidden under the mouse pointer on Windows
+Labels: bug, ui, settings
+Version fixed: v1.8.2
+Description:
+Hovering a "?" in the Settings opened its help tip just under the button,
+starting at the button's left edge: on Windows the mouse pointer (bigger
+with display scaling) sat on top of the first words, so the start of the
+sentence could not be read.
+
+Solution (closing comment):
+Fixed in v1.8.2.
+
+SettingsPanel.svelte openHint: the tip now opens beside the "?", 36 px to
+its right (HINT_GAP, clear of the pointer resting on the button), or to its
+left (translateX(-100%)) when there is no room for its 320 px on the right.
+In the upper half of the window its top edge is level with the button, in
+the lower half its bottom edge (translateY(-100%)), so it never runs off
+the window. Same tip for every "?" of the Settings (SettingRow, HintButton
+for the section titles).
+
+---
