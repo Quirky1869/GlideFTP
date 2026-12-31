@@ -2407,3 +2407,52 @@ the window. Same tip for every "?" of the Settings (SettingRow, HintButton
 for the section titles).
 
 ---
+
+#188
+Title: [Feature] Background picture, with its own per site
+Labels: enhancement, ui, settings, sites
+Version fixed: v1.8.2
+Description:
+The window could only show the theme's colours. A background picture was
+wanted on the home screen, and a different picture per saved site: with
+several servers open in tabs, the background shows at a glance which one
+is in front.
+
+Solution (closing comment):
+Changed in v1.8.2.
+
+internal/background: Background {image, opacity, blur, brightness,
+contrast, saturation, smoke, smokeColor ("#rrggbb" or "accent"),
+smokeStyle (flat / gradient / vignette), fit (cover / contain / center /
+tile)}, Normalize (ranges, defaults), Install (picture copied to
+<config>/GlideFTP/backgrounds/<random>.<ext>, jpg/png/webp/gif/bmp/avif,
+25 MB max), DataURL, Cleanup (pictures nobody uses, at startup only).
+Tests: internal/background/background_test.go. Bindings app_background.go
+(ChooseBackground, GetBackgroundImage). Settings: two backgrounds, each
+with its own picture and effects: background (home screen) with
+backgroundCardOpacity (40-100, default 100: the connection card lets it
+show through), and backgroundConnected shown once connected when
+backgroundConnectedOn, with backgroundPanelOpacity (40-100, default 85).
+An older file with backgroundScope "both" gets the connected one turned on
+as a copy of the home one (test: internal/settings/settings_test.go).
+Sites: bgMode ("" = the Settings' connected one, "none", "custom") + bg.
+ConnInfo now carries the siteId of a connection opened from a saved site;
+an ad-hoc connection uses the site of the same account when exactly one
+matches.
+Frontend: utils/background.js (CSS filter, fit, smoke veil,
+resolveBackground), stores/background.js (active background, picture
+cache, bgPreview while editing), BackgroundLayer.svelte (fixed layer
+behind the app: theme colour, picture with its effects, smoke; crossfade
+when switching tabs with the animations setting), BgEditor.svelte (picture
+choose / change / remove with a thumbnail, one slider + a value typed by
+hand per effect, smoke colour and shape, placement, reset the effects).
+Settings > Background: two tabs, Home (connection card opacity + the
+editor) and Connected (on / off, panel opacity + the editor); the
+background being edited is previewed live. Site form: "Background" (the Settings one / none / custom +
+the editor, previewed live). Once connected with a background the panels
+(top bar, tabs, files, queue, banners) let it show through
+(--bg-panel-alpha on color-mix copies of the theme surfaces), the home
+screen's connection card too (--bg-card-alpha), menus and windows stay
+solid (style.css).
+
+---

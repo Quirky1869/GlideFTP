@@ -1,6 +1,7 @@
 package settings
 
 import (
+	"GlideFTP/internal/background"
 	"encoding/json"
 	"math"
 	"os"
@@ -90,6 +91,20 @@ type Settings struct {
 	// Quick preview with Space (v1.8.1 #166): "hold" = shown while Space is
 	// held (default), "mixed" = a short press keeps it open.
 	PreviewSpaceMode string `json:"previewSpaceMode"`
+	// Window background pictures (v1.8.2 #188), each with its own effects:
+	// Background = home screen (the connection card lets it show through at
+	// BackgroundCardOpacity 40-100 %); BackgroundConnected = once connected
+	// (shown when BackgroundConnectedOn, for the sites set to "the Settings
+	// one" - a saved site can have its own, see sites.Site), the panels let
+	// it show through at BackgroundPanelOpacity 40-100 %.
+	// BackgroundScope ("home" / "both") is the first form of the switch: only
+	// read to migrate an older file.
+	Background             background.Background `json:"background"`
+	BackgroundCardOpacity  int                   `json:"backgroundCardOpacity"`
+	BackgroundConnectedOn  bool                  `json:"backgroundConnectedOn"`
+	BackgroundConnected    background.Background `json:"backgroundConnected"`
+	BackgroundScope        string                `json:"backgroundScope,omitempty"`
+	BackgroundPanelOpacity int                   `json:"backgroundPanelOpacity"`
 }
 
 func Default() *Settings {
@@ -128,6 +143,10 @@ func Default() *Settings {
 		AutoLockUnit:                   "minutes",
 		HoldToDeleteSeconds:            2,
 		PreviewSpaceMode:               "hold",
+		Background:                     background.Default(),
+		BackgroundCardOpacity:          100,
+		BackgroundConnected:            background.Default(),
+		BackgroundPanelOpacity:         85,
 	}
 }
 
@@ -190,6 +209,23 @@ func Load() (*Settings, error) {
 	s.HoldToDeleteSeconds = math.Round(s.HoldToDeleteSeconds*10) / 10
 	if s.PreviewSpaceMode != "hold" && s.PreviewSpaceMode != "mixed" {
 		s.PreviewSpaceMode = "hold"
+	}
+	s.Background = s.Background.Normalize()
+	s.BackgroundConnected = s.BackgroundConnected.Normalize()
+	// First form (one picture, "both" = also once connected): the connected
+	// background starts as a copy of the home one.
+	if s.BackgroundScope == "both" {
+		s.BackgroundConnectedOn = true
+		if s.BackgroundConnected.Image == "" {
+			s.BackgroundConnected = s.Background
+		}
+	}
+	s.BackgroundScope = ""
+	if s.BackgroundCardOpacity < 40 || s.BackgroundCardOpacity > 100 {
+		s.BackgroundCardOpacity = Default().BackgroundCardOpacity
+	}
+	if s.BackgroundPanelOpacity < 40 || s.BackgroundPanelOpacity > 100 {
+		s.BackgroundPanelOpacity = Default().BackgroundPanelOpacity
 	}
 	if s.AccentGradientAngle < 0 || s.AccentGradientAngle > 360 {
 		s.AccentGradientAngle = Default().AccentGradientAngle

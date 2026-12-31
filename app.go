@@ -84,6 +84,7 @@ func NewApp() *App {
 
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
+	go a.cleanupBackgrounds() // pictures no longer used (v1.8.2 #188)
 	emitter := func(name string, data interface{}) {
 		runtime.EventsEmit(ctx, name, data)
 	}
@@ -646,7 +647,9 @@ func (a *App) ConnectToSite(siteID string) (connection.ConnInfo, error) {
 	if err != nil {
 		return connection.ConnInfo{}, err
 	}
-	return a.connInfoFrom(cfg, id, name), nil
+	info := a.connInfoFrom(cfg, id, name)
+	info.SiteID = siteID
+	return info, nil
 }
 
 // ConnectWithPassword connects to an ask_password site with a runtime password.
@@ -669,7 +672,9 @@ func (a *App) ConnectWithPassword(siteID, password string) (connection.ConnInfo,
 	if err != nil {
 		return connection.ConnInfo{}, err
 	}
-	return a.connInfoFrom(cfg, id, name), nil
+	info := a.connInfoFrom(cfg, id, name)
+	info.SiteID = siteID
+	return info, nil
 }
 
 // ConnectAdditional adds a new connection alongside existing ones using a direct config (no saved site).
@@ -707,7 +712,9 @@ func (a *App) ConnectToSiteAdditional(siteID, overridePassword string) (connecti
 	if err != nil {
 		return connection.ConnInfo{}, err
 	}
-	return a.connInfoFrom(cfg, id, name), nil
+	info := a.connInfoFrom(cfg, id, name)
+	info.SiteID = siteID
+	return info, nil
 }
 
 // GetConnections returns info about all currently open connections.

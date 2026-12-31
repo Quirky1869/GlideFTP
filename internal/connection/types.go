@@ -45,6 +45,7 @@ type ConnInfo struct {
 	Protocol string `json:"protocol"`
 	Port     int    `json:"port"`
 	User     string `json:"user"`
+	SiteID   string `json:"siteId,omitempty"` // saved site it was opened from (backgrounds, v1.8.2 #188)
 }
 
 type RemoteFileEntry struct {

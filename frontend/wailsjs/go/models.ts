@@ -1,3 +1,38 @@
+export namespace background {
+	
+	export class Background {
+	    image: string;
+	    opacity: number;
+	    blur: number;
+	    brightness: number;
+	    contrast: number;
+	    saturation: number;
+	    smoke: number;
+	    smokeColor: string;
+	    smokeStyle: string;
+	    fit: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Background(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.image = source["image"];
+	        this.opacity = source["opacity"];
+	        this.blur = source["blur"];
+	        this.brightness = source["brightness"];
+	        this.contrast = source["contrast"];
+	        this.saturation = source["saturation"];
+	        this.smoke = source["smoke"];
+	        this.smokeColor = source["smokeColor"];
+	        this.smokeStyle = source["smokeStyle"];
+	        this.fit = source["fit"];
+	    }
+	}
+
+}
+
 export namespace connection {
 	
 	export class Config {
@@ -35,6 +70,7 @@ export namespace connection {
 	    protocol: string;
 	    port: number;
 	    user: string;
+	    siteId?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ConnInfo(source);
@@ -48,6 +84,7 @@ export namespace connection {
 	        this.protocol = source["protocol"];
 	        this.port = source["port"];
 	        this.user = source["user"];
+	        this.siteId = source["siteId"];
 	    }
 	}
 	export class RemoteFileEntry {
@@ -177,6 +214,20 @@ export namespace fs {
 
 export namespace main {
 	
+	export class BackgroundFile {
+	    name: string;
+	    dataUrl: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new BackgroundFile(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.dataUrl = source["dataUrl"];
+	    }
+	}
 	export class CustomSoundFile {
 	    path: string;
 	    name: string;
@@ -464,6 +515,12 @@ export namespace settings {
 	    holdToDelete: boolean;
 	    holdToDeleteSeconds: number;
 	    previewSpaceMode: string;
+	    background: background.Background;
+	    backgroundCardOpacity: number;
+	    backgroundConnectedOn: boolean;
+	    backgroundConnected: background.Background;
+	    backgroundScope?: string;
+	    backgroundPanelOpacity: number;
 	
 	    static createFrom(source: any = {}) {
 	        return new Settings(source);
@@ -518,7 +575,31 @@ export namespace settings {
 	        this.holdToDelete = source["holdToDelete"];
 	        this.holdToDeleteSeconds = source["holdToDeleteSeconds"];
 	        this.previewSpaceMode = source["previewSpaceMode"];
+	        this.background = this.convertValues(source["background"], background.Background);
+	        this.backgroundCardOpacity = source["backgroundCardOpacity"];
+	        this.backgroundConnectedOn = source["backgroundConnectedOn"];
+	        this.backgroundConnected = this.convertValues(source["backgroundConnected"], background.Background);
+	        this.backgroundScope = source["backgroundScope"];
+	        this.backgroundPanelOpacity = source["backgroundPanelOpacity"];
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }
@@ -539,6 +620,8 @@ export namespace sites {
 	    remoteDir: string;
 	    note: string;
 	    folder?: string;
+	    bgMode?: string;
+	    bg?: background.Background;
 	
 	    static createFrom(source: any = {}) {
 	        return new Site(source);
@@ -559,7 +642,27 @@ export namespace sites {
 	        this.remoteDir = source["remoteDir"];
 	        this.note = source["note"];
 	        this.folder = source["folder"];
+	        this.bgMode = source["bgMode"];
+	        this.bg = this.convertValues(source["bg"], background.Background);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 
 }

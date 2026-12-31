@@ -36,6 +36,8 @@ export function CheckForUpdate():Promise<main.UpdateInfo>;
 
 export function ChooseAppAndOpen(arg1:string):Promise<void>;
 
+export function ChooseBackground():Promise<main.BackgroundFile>;
+
 export function ChooseCustomSound():Promise<main.CustomSoundFile>;
 
 export function ClearSearchIndex():Promise<void>;
@@ -91,6 +93,8 @@ export function ExportSitesPlainSelected(arg1:Array<string>):Promise<void>;
 export function GetActiveConnectionID():Promise<string>;
 
 export function GetAppVersion():Promise<string>;
+
+export function GetBackgroundImage(arg1:string):Promise<string>;
 
 export function GetConnectionStatus():Promise<string>;
 

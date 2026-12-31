@@ -10,6 +10,8 @@
   import { formatBytes } from '../stores/transfers.js';
   import ColorPicker from './ColorPicker.svelte';
   import ThemeSelect from './ThemeSelect.svelte';
+  import BgEditor from './BgEditor.svelte';
+  import { bgPreview } from '../stores/background.js';
   import FlashbangConfirm from './FlashbangConfirm.svelte';
   import SoundTrimmer from './SoundTrimmer.svelte';
   import MasterPasswordModal from './MasterPasswordModal.svelte';
@@ -78,6 +80,38 @@
   // A number field emptied or half-typed: wait for a valid value.
   function formValid(f) {
     return Object.keys(DEFAULTS).every(k => typeof DEFAULTS[k] !== 'number' || (f[k] !== '' && Number.isFinite(Number(f[k]))));
+  }
+
+  // Backgrounds (v1.8.2 #188): two tabs, home screen / once connected, each
+  // with its own picture and effects. Once changed here, a background is
+  // shown live (even while connected to a site with its own) until the
+  // panel closes.
+  const BG_TABS = [
+    { id: 'home', label: 'bgTabHome' },
+    { id: 'connected', label: 'bgTabConnected' },
+  ];
+  let bgTab = localStorage.getItem('glideftp_settings_bg_tab') === 'connected' ? 'connected' : 'home';
+  $: bgTabIndex = bgTab === 'connected' ? 1 : 0;
+  let bgTabMoves = 0;
+  function setBgTab(id) {
+    if (id !== bgTab) bgTabMoves++;
+    bgTab = id;
+    try { localStorage.setItem('glideftp_settings_bg_tab', id); } catch {}
+  }
+  let bgTouched = null; // 'background' | 'backgroundConnected' last edited
+  function setBackground(key, b) {
+    form = { ...form, [key]: b };
+    bgTouched = key;
+  }
+  $: bgPreview.set(bgTouched ? (form[bgTouched] || {}) : null);
+  onDestroy(() => bgPreview.set(null));
+  // Typed percentages of the card / panel opacity rows
+  let editingPct = {};
+  function commitPct(key) {
+    const v = parseInt(String(editingPct[key] ?? '').replace(/[^\d]/g, ''), 10);
+    delete editingPct[key];
+    editingPct = editingPct;
+    if (!Number.isNaN(v)) form = { ...form, [key]: Math.max(40, Math.min(100, v)) };
   }
 
   onDestroy(() => {
@@ -399,6 +433,9 @@
     holdToDelete: false,
     holdToDeleteSeconds: 2,
     previewSpaceMode: 'hold',
+    backgroundCardOpacity: 100,
+    backgroundConnectedOn: false,
+    backgroundPanelOpacity: 85,
   };
 
   // SettingRow / HintButton (every row of the panel) use these
@@ -709,6 +746,93 @@
             </button>
           </div>
         </SettingRow>
+      </div>
+    </section>
+
+    <!-- Window backgrounds: home screen / once connected (v1.8.2 #188) -->
+    <section>
+      <div class="section-title">
+        <h3>{$t('bgSection')}</h3>
+        <HintButton key="bgSectionHint" />
+      </div>
+      <div class="sub-tabs two" role="tablist" style="--tab-i: {bgTabIndex}">
+        <span class="sub-tab-pill" class:flip-a={bgTabMoves % 2 === 1} class:flip-b={bgTabMoves > 0 && bgTabMoves % 2 === 0} aria-hidden="true"></span>
+        {#each BG_TABS as tab}
+          <button
+            type="button"
+            role="tab"
+            class="sub-tab"
+            class:active={bgTab === tab.id}
+            aria-selected={bgTab === tab.id}
+            on:click={() => setBgTab(tab.id)}
+          >{$t(tab.label)}</button>
+        {/each}
+      </div>
+      <div class="card">
+        {#if bgTab === 'home'}
+          <SettingRow setting="backgroundCardOpacity" value={form.backgroundCardOpacity}>
+            <div class="bg-alpha">
+            <input
+              type="range"
+              class="volume-slider"
+              min="40"
+              max="100"
+              step="1"
+              bind:value={form.backgroundCardOpacity}
+              style="--pct: {((form.backgroundCardOpacity - 40) / 60) * 100}%"
+              aria-label={$t('backgroundCardOpacity')}
+            />
+            <input
+              class="bg-alpha-num"
+              type="text"
+              inputmode="numeric"
+              maxlength="3"
+              value={editingPct.backgroundCardOpacity ?? form.backgroundCardOpacity}
+              on:input={(e) => { editingPct.backgroundCardOpacity = e.currentTarget.value; }}
+              on:blur={() => commitPct('backgroundCardOpacity')}
+              on:keydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); delete editingPct.backgroundCardOpacity; editingPct = editingPct; e.currentTarget.blur(); } }}
+              aria-label={$t('backgroundCardOpacity')}
+            />
+            <span class="bg-alpha-unit">%</span>
+          </div>
+          </SettingRow>
+          <div class="bg-editor-wrap">
+            <BgEditor bg={form.background} onChange={(b) => setBackground('background', b)} />
+          </div>
+        {:else}
+          <SettingRow setting="backgroundConnectedOn" value={form.backgroundConnectedOn} toggle />
+          <SettingRow setting="backgroundPanelOpacity" value={form.backgroundPanelOpacity}>
+            <div class="bg-alpha">
+            <input
+              type="range"
+              class="volume-slider"
+              min="40"
+              max="100"
+              step="1"
+              bind:value={form.backgroundPanelOpacity}
+              style="--pct: {((form.backgroundPanelOpacity - 40) / 60) * 100}%"
+              aria-label={$t('backgroundPanelOpacity')}
+            />
+            <input
+              class="bg-alpha-num"
+              type="text"
+              inputmode="numeric"
+              maxlength="3"
+              value={editingPct.backgroundPanelOpacity ?? form.backgroundPanelOpacity}
+              on:input={(e) => { editingPct.backgroundPanelOpacity = e.currentTarget.value; }}
+              on:blur={() => commitPct('backgroundPanelOpacity')}
+              on:keydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); delete editingPct.backgroundPanelOpacity; editingPct = editingPct; e.currentTarget.blur(); } }}
+              aria-label={$t('backgroundPanelOpacity')}
+            />
+            <span class="bg-alpha-unit">%</span>
+          </div>
+          </SettingRow>
+          {#if form.backgroundConnectedOn}
+            <div class="bg-editor-wrap">
+              <BgEditor bg={form.backgroundConnected} onChange={(b) => setBackground('backgroundConnected', b)} />
+            </div>
+          {/if}
+        {/if}
       </div>
     </section>
 
@@ -1301,6 +1425,21 @@ h3 {
 
 /* rows are SettingRow components (their own CSS); the card only drops the first separator */
 .card > :global(.setting-row:first-child) { border-top: none; }
+.bg-editor-wrap { padding: 2px 16px 6px; border-top: 1px solid var(--border); }
+.bg-alpha { display: flex; align-items: center; gap: 8px; }
+.bg-alpha-num {
+  width: 42px;
+  text-align: right;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text-primary);
+  font-size: 12px;
+  padding: 3px 5px;
+  outline: none;
+}
+.bg-alpha-num:focus { border-color: var(--accent); }
+.bg-alpha-unit { font-size: 11px; color: var(--text-muted); }
 
 /* Interface tabs (v1.8.1 #163) */
 .sub-tabs {
@@ -1366,6 +1505,12 @@ h3 {
 :global(html[data-no-anim]) .sub-tab-pill.flip-b,
 :global(html[data-no-anim]) .sub-tab-pill { transition: none; animation: none; }
 .sub-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Two tabs (Backgrounds: home / connected) */
+.sub-tabs.two { grid-template-columns: repeat(2, 1fr); }
+.sub-tabs.two .sub-tab-pill {
+  width: calc((100% - 14px) / 2);
+  left: calc(5px + var(--tab-i) * ((100% - 14px) / 2 + 4px));
+}
 
 /* Window size: width × height px */
 .size-inputs { display: flex; align-items: center; gap: 8px; }

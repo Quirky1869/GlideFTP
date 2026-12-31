@@ -58,6 +58,10 @@ export function ChooseAppAndOpen(arg1) {
   return window['go']['main']['App']['ChooseAppAndOpen'](arg1);
 }
 
+export function ChooseBackground() {
+  return window['go']['main']['App']['ChooseBackground']();
+}
+
 export function ChooseCustomSound() {
   return window['go']['main']['App']['ChooseCustomSound']();
 }
@@ -168,6 +172,10 @@ export function GetActiveConnectionID() {
 
 export function GetAppVersion() {
   return window['go']['main']['App']['GetAppVersion']();
+}
+
+export function GetBackgroundImage(arg1) {
+  return window['go']['main']['App']['GetBackgroundImage'](arg1);
 }
 
 export function GetConnectionStatus() {

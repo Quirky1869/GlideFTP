@@ -35,6 +35,8 @@
   import { initOpenFile } from './stores/openfile.js';
   import SearchIndexModal from './components/SearchIndexModal.svelte';
   import Onboarding from './components/Onboarding.svelte';
+  import BackgroundLayer from './components/BackgroundLayer.svelte';
+  import { initBackground } from './stores/background.js';
   import UpdateBanner from './components/UpdateBanner.svelte';
   import ResumeBanner from './components/ResumeBanner.svelte';
   import CompareLegend from './components/CompareLegend.svelte';
@@ -103,6 +105,7 @@
     await initLocalDir(lastDefaultLocalDir);
     initCmdLog();
     initFileDrop();
+    initBackground();
     await initTransfers();
     initSchedule();
     loadFavorites();
@@ -270,6 +273,9 @@
 </script>
 
 <svelte:window on:keydown={handleKeydown} />
+
+<!-- Window background picture, behind everything (v1.8.2 #188) -->
+<BackgroundLayer />
 
 <div id="app-root">
   <!-- ── Connection lost banner ────────────────────────────────── -->

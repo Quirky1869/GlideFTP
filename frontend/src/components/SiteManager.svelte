@@ -11,6 +11,9 @@
   import { animationsOn } from '../stores/settings.js';
   import { notify, notification } from '../stores/notify.js';
   import ImportSummaryModal from './ImportSummaryModal.svelte';
+  import BgEditor from './BgEditor.svelte';
+  import { setBgSites, bgPreview } from '../stores/background.js';
+  import { BG_DEFAULT } from '../utils/background.js';
   import { buildSiteRows, parentFolder, folderName, inFolder, siteIdsIn } from '../utils/siteTree.js';
 
   export let onClose = () => {};
@@ -224,12 +227,15 @@
       remoteDir: '/',
       note: '',
       folder: '',
+      bgMode: '',
+      bg: null,
     };
   }
 
   async function loadSites() {
     const [list, dirs] = await Promise.all([GetSites(), GetSiteFolders()]);
     sites = list || [];
+    setBgSites(sites); // site backgrounds (v1.8.2 #188)
     folders = dirs || [];
     if (selectedSite) selectedSite = sites.find(x => x.id === selectedSite.id) || null;
     if (selectedFolder && !folders.includes(selectedFolder)) selectedFolder = null;
@@ -277,7 +283,8 @@
     selectedFolder = null;
     openAncestors(s.folder);
     selectedSite = s;
-    form = { ...s };
+    form = { bgMode: '', bg: null, ...s };
+    endBgPreview();
     editMode = stayInEdit;
     showFormPwd = false;
     confirmDeleteId = null;
@@ -579,6 +586,25 @@
       notify(folderError(e), 'error');
     }
   }
+
+  // Site background (v1.8.2 #188): "" = the Settings' one, "none", "custom".
+  // Edited here, it is shown live behind the window until the form closes.
+  let siteBgTouched = false;
+  function onBgMode() {
+    if (form.bgMode === 'custom' && !form.bg) form = { ...form, bg: { ...BG_DEFAULT } };
+  }
+  function setSiteBg(b) {
+    form = { ...form, bg: b };
+    siteBgTouched = true;
+    bgPreview.set(b);
+  }
+  function endBgPreview() {
+    if (!siteBgTouched) return;
+    siteBgTouched = false;
+    bgPreview.set(null);
+  }
+  $: if (!editMode) endBgPreview();
+  onDestroy(endBgPreview);
 
   // A new site goes into the selected folder, or the selected site's folder
   function newSite(folder = selectedFolder ?? selectedSite?.folder ?? '') {
@@ -1212,6 +1238,22 @@
               <label>{$t('siteNote')}</label>
               <textarea class="note-area" bind:value={form.note} rows="3" placeholder="..." on:contextmenu={(e) => handleCtxMenu(e, 'note')}></textarea>
             </div>
+
+            <!-- Background while connected to this site (v1.8.2 #188) -->
+            <div class="form-row">
+              <label>{$t('siteBg')}</label>
+              <select bind:value={form.bgMode} on:change={onBgMode}>
+                <option value="">{$t('siteBgDefault')}</option>
+                <option value="none">{$t('siteBgNone')}</option>
+                <option value="custom">{$t('siteBgCustom')}</option>
+              </select>
+              <p class="field-hint">{$t('siteBgHint')}</p>
+            </div>
+            {#if form.bgMode === 'custom'}
+              <div class="site-bg" transition:jellyRise|local={{ enabled: $animationsOn, duration: 420, ratio: 0.15, max: 6 }}>
+                <BgEditor bg={form.bg} onChange={setSiteBg} />
+              </div>
+            {/if}
 
             <button
               type="button"
@@ -1957,6 +1999,12 @@
 .form-row { display: flex; flex-direction: column; gap: 4px; }
 
 .form-row-2 { display: flex; gap: 10px; }
+.site-bg {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px 12px;
+  background: var(--bg-primary);
+}
 .form-row-2 .form-row { flex: 1; }
 
 label {

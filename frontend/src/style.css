@@ -335,3 +335,49 @@ html:not([data-no-anim]) .hold-delete {
   vertical-align: middle;
 }
 .help-btn:hover, .help-btn:focus-visible { color: var(--accent); border-color: var(--accent); outline: none; }
+
+/* ── Window background picture (v1.8.2 #188, components/BackgroundLayer) ──
+   Solid copies of the theme surfaces, computed on <html> (the layer's base
+   colour, and the floating surfaces below). With a picture the page itself
+   is transparent; once connected the panels let it show through at
+   --bg-panel-alpha %, while what floats above them (menus, dialogs, lists)
+   stays solid - same reason as the glass list above: content under a
+   see-through popup was readable and overlapped. */
+:root {
+  --bg-solid-primary: var(--bg-primary);
+  --bg-solid-secondary: var(--bg-secondary);
+  --bg-solid-input: var(--bg-input);
+  --bg-solid-hover: var(--bg-hover);
+  --bg-solid-button: var(--bg-button);
+  --bg-solid-button-hover: var(--bg-button-hover);
+  --bg-panel-alpha: 85;
+  --bg-card-alpha: 100;
+}
+html[data-bg] body,
+html[data-bg] #app-root { background: transparent !important; }
+html[data-bg] #app-root { position: relative; z-index: 1; }
+html[data-bg-connected] :is(.topbar, .conn-tabs, .main-content, .queue-panel, .update-banner, .resume-banner) {
+  --bg-primary: color-mix(in srgb, var(--bg-solid-primary) calc(var(--bg-panel-alpha) * 1%), transparent);
+  --bg-secondary: color-mix(in srgb, var(--bg-solid-secondary) calc(var(--bg-panel-alpha) * 1%), transparent);
+  --bg-input: color-mix(in srgb, var(--bg-solid-input) calc(var(--bg-panel-alpha) * 1%), transparent);
+  --bg-hover: color-mix(in srgb, var(--bg-solid-hover) calc(var(--bg-panel-alpha) * 1%), transparent);
+  --bg-button: color-mix(in srgb, var(--bg-solid-button) calc(var(--bg-panel-alpha) * 1%), transparent);
+  --bg-button-hover: color-mix(in srgb, var(--bg-solid-button-hover) calc(var(--bg-panel-alpha) * 1%), transparent);
+}
+html[data-bg]:not([data-bg-connected]) .connect-card {
+  --bg-secondary: color-mix(in srgb, var(--bg-solid-secondary) calc(var(--bg-card-alpha) * 1%), transparent);
+  --bg-input: color-mix(in srgb, var(--bg-solid-input) calc(var(--bg-card-alpha) * 1%), transparent);
+  --bg-button: color-mix(in srgb, var(--bg-solid-button) calc(var(--bg-card-alpha) * 1%), transparent);
+}
+html[data-bg-connected] :is(.context-menu, .paste-ctx-menu, .qd-menu, .theme-menu, .sched-panel,
+  .path-autocomplete, .places, .hint-tip, .date-tip, .quick-dialog, .confirm-box, .dc-box,
+  .flash-box, .mp-box, .notes-box, .notify-box, .ob-box, .im-box, .of-box, .pv-box, .pwd-box,
+  .qc-box, .qd-box, .sc-box, .sd-box, .si-box, .sm-box, .tg-box, .trim-box, .so-box, .modal,
+  .settings-panel, .cp-panel) {
+  --bg-primary: var(--bg-solid-primary);
+  --bg-secondary: var(--bg-solid-secondary);
+  --bg-input: var(--bg-solid-input);
+  --bg-hover: var(--bg-solid-hover);
+  --bg-button: var(--bg-solid-button);
+  --bg-button-hover: var(--bg-solid-button-hover);
+}

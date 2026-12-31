@@ -94,6 +94,7 @@ function entryFromInfo(info) {
     protocol: info.protocol,
     port:     info.port,
     user:     info.user,
+    siteId:   info.siteId || '',
     remotePath: '/',
   };
 }

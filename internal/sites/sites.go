@@ -1,6 +1,7 @@
 package sites
 
 import (
+	"GlideFTP/internal/background"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -16,9 +17,9 @@ const (
 	ProtocolFTP  Protocol = "ftp"
 	ProtocolSFTP Protocol = "sftp"
 
-	EncryptionNone   EncryptionType = "none"
-	EncryptionTLS    EncryptionType = "tls"
-	EncryptionFTPES  EncryptionType = "ftpes"
+	EncryptionNone  EncryptionType = "none"
+	EncryptionTLS   EncryptionType = "tls"
+	EncryptionFTPES EncryptionType = "ftpes"
 
 	AuthAnonymous AuthType = "anonymous"
 	AuthAccount   AuthType = "account"
@@ -41,6 +42,10 @@ type Site struct {
 	RemoteDir  string         `json:"remoteDir"`
 	Note       string         `json:"note"`
 	Folder     string         `json:"folder,omitempty"` // "Work/Clients", "" = no folder (folders.go)
+	// Background while connected to this site (v1.8.2 #188): "" = the one
+	// of the Settings (when shown while connected), "none", "custom" = Bg.
+	BgMode string                 `json:"bgMode,omitempty"`
+	Bg     *background.Background `json:"bg,omitempty"`
 }
 
 type Manager struct {
@@ -75,6 +80,7 @@ func (m *Manager) load() {
 	json.Unmarshal(data, &m.sites)
 	for i := range m.sites {
 		m.sites[i].Folder = NormalizeFolder(m.sites[i].Folder)
+		normalizeBg(&m.sites[i])
 	}
 }
 
@@ -114,6 +120,7 @@ func (m *Manager) GetAll() []Site {
 func (m *Manager) Create(s Site) (Site, error) {
 	s.ID = uuid.New().String()
 	s.Folder = NormalizeFolder(s.Folder)
+	normalizeBg(&s)
 	m.sites = append(m.sites, s)
 	if err := m.save(); err != nil {
 		return s, err
@@ -125,6 +132,7 @@ func (m *Manager) Update(s Site) error {
 	for i, existing := range m.sites {
 		if existing.ID == s.ID {
 			s.Folder = NormalizeFolder(s.Folder)
+			normalizeBg(&s)
 			m.folders = m.Folders() // the old folder stays even if it is now empty
 			m.sites[i] = s
 			if err := m.save(); err != nil {
@@ -183,4 +191,21 @@ func (m *Manager) GetByID(id string) (Site, bool) {
 		}
 	}
 	return Site{}, false
+}
+
+// normalizeBg keeps a site's background valid (v1.8.2 #188): unknown mode =
+// the Settings' one, "custom" without a picture keeps its effects.
+func normalizeBg(s *Site) {
+	switch s.BgMode {
+	case "", "none", "custom":
+	default:
+		s.BgMode = ""
+	}
+	if s.Bg != nil {
+		b := s.Bg.Normalize()
+		s.Bg = &b
+	}
+	if s.BgMode != "custom" {
+		s.Bg = nil
+	}
 }
