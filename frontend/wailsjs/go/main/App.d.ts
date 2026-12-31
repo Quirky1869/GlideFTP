@@ -7,6 +7,7 @@ import {favorites} from '../models';
 import {fs} from '../models';
 import {settings} from '../models';
 import {transfer} from '../models';
+import {background} from '../models';
 
 export function AbandonTransfer(arg1:string):Promise<string>;
 
@@ -227,6 +228,8 @@ export function ScheduleQueue(arg1:number):Promise<void>;
 export function SetFavorites(arg1:string,arg2:Array<favorites.Favorite>):Promise<void>;
 
 export function SetOpenedFileAutoUpload(arg1:string,arg2:boolean):Promise<void>;
+
+export function SetSiteBackgroundEffects(arg1:string,arg2:background.Background):Promise<void>;
 
 export function ShutdownComputer():Promise<void>;
 

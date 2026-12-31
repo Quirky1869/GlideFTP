@@ -2,17 +2,20 @@
   // Editor of a window background (v1.8.2 #188): the picture (choose /
   // remove, thumbnail) and its effects - one slider + a value typed by hand
   // per effect, the smoke's colour and shape, the picture's placement.
-  // Used by the Settings (home screen) and by a site's form (its own
-  // background). Every change goes through onChange(newBg).
+  // Used by the Settings (home screen: both; Connected tab: effects only,
+  // showImage false) and by a site's form (picture only, showEffects
+  // false). Every change goes through onChange(newBg).
   import { t } from '../i18n/index.js';
   import { ChooseBackground } from '../../wailsjs/go/main/App.js';
   import { notify } from '../stores/notify.js';
   import { backgroundImage, rememberBackground } from '../stores/background.js';
-  import { BG_DEFAULT, BG_EFFECTS, withDefaults } from '../utils/background.js';
+  import { BG_DEFAULT, BG_EFFECTS, BG_TILE, withDefaults } from '../utils/background.js';
   import { slidingPill } from '../utils/motion.js';
 
   export let bg = null;
   export let onChange = () => {};
+  export let showImage = true;
+  export let showEffects = true;
 
   $: b = withDefaults(bg);
 
@@ -53,6 +56,12 @@
       delete editing[fx.key]; editing = editing;
     }
   }
+  // The small up / down arrows of a value (native spinners are unreliable
+  // on WebKit-GTK)
+  function step(fx, d) {
+    delete editing[fx.key]; editing = editing;
+    set({ [fx.key]: Math.max(fx.min, Math.min(fx.max, b[fx.key] + d)) });
+  }
   const pct = (fx, v) => ((v - fx.min) / (fx.max - fx.min)) * 100;
 
   const colours = [
@@ -67,10 +76,13 @@
     const { image } = b;
     onChange({ ...BG_DEFAULT, image });
   }
+  // Sliders, then the placement, then the tile width in mosaic mode
+  $: rows = [...BG_EFFECTS, { key: 'fit' }, ...(b.fit === 'tile' ? [BG_TILE] : [])];
   $: effectsChanged = Object.keys(BG_DEFAULT).some(k => k !== 'image' && b[k] !== BG_DEFAULT[k]);
 </script>
 
 <div class="bge">
+  {#if showImage}
   <div class="bge-row bge-image">
     <span class="bge-label">{$t('bgImage')}</span>
     <div class="bge-pick">
@@ -83,10 +95,22 @@
       {/if}
     </div>
   </div>
+  {/if}
 
-  {#if b.image}
-    {#each BG_EFFECTS as fx (fx.key)}
+  {#if showEffects && (b.image || !showImage)}
+    {#each rows as fx (fx.key)}
+      {#if fx.key === 'fit'}
       <div class="bge-row">
+        <span class="bge-label">{$t('bgFit')}</span>
+        <div class="bge-seg" use:slidingPill={{ item: '.bge-seg-btn', pill: '.bge-seg-pill' }}>
+          <span class="bge-seg-pill" aria-hidden="true"></span>
+          {#each fits as f (f)}
+            <button type="button" class="bge-seg-btn" class:active={b.fit === f} on:click={() => set({ fit: f })}>{$t('bgFit_' + f)}</button>
+          {/each}
+        </div>
+      </div>
+      {:else}
+      <div class="bge-row" class:sub={fx.key === 'tile'}>
         <span class="bge-label">{$t('bg_' + fx.key)}</span>
         <div class="bge-ctrl">
           <input
@@ -111,6 +135,14 @@
               on:keydown={(e) => onFieldKey(e, fx)}
               aria-label={$t('bg_' + fx.key)}
             />
+            <span class="bge-steps">
+              <button type="button" tabindex="-1" disabled={b[fx.key] >= fx.max} on:click={() => step(fx, 1)} aria-label="+1">
+                <svg viewBox="0 0 10 6"><path d="M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+              <button type="button" tabindex="-1" disabled={b[fx.key] <= fx.min} on:click={() => step(fx, -1)} aria-label="-1">
+                <svg viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              </button>
+            </span>
             <span class="bge-unit">{fx.unit}</span>
           </span>
         </div>
@@ -135,17 +167,8 @@
           </div>
         </div>
       {/if}
+      {/if}
     {/each}
-
-    <div class="bge-row">
-      <span class="bge-label">{$t('bgFit')}</span>
-      <div class="bge-seg" use:slidingPill={{ item: '.bge-seg-btn', pill: '.bge-seg-pill' }}>
-        <span class="bge-seg-pill" aria-hidden="true"></span>
-        {#each fits as f (f)}
-          <button type="button" class="bge-seg-btn" class:active={b.fit === f} on:click={() => set({ fit: f })}>{$t('bgFit_' + f)}</button>
-        {/each}
-      </div>
-    </div>
 
     {#if effectsChanged}
       <div class="bge-row bge-reset">
@@ -220,14 +243,16 @@
     cursor: pointer;
   }
   .bge-num {
+    position: relative;
     display: flex;
     align-items: center;
     gap: 3px;
-    width: 64px;
+    width: 72px;
     justify-content: flex-end;
   }
   .bge-num input {
-    width: 42px;
+    width: 52px;
+    padding-right: 22px !important;
     text-align: right;
     background: var(--bg-input);
     border: 1px solid var(--border);
@@ -238,6 +263,32 @@
     outline: none;
   }
   .bge-num input:focus { border-color: var(--accent); }
+  .bge-steps {
+    position: absolute;
+    top: 1px;
+    bottom: 1px;
+    right: 19px;
+    width: 18px;
+    display: flex;
+    flex-direction: column;
+    border-left: 1px solid var(--border);
+  }
+  .bge-steps button {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .bge-steps button:first-child { border-radius: 0 3px 0 0; border-bottom: 1px solid var(--border); }
+  .bge-steps button:last-child { border-radius: 0 0 3px 0; }
+  .bge-steps button:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-hover); }
+  .bge-steps button:disabled { opacity: 0.35; cursor: default; }
+  .bge-steps svg { width: 9px; height: 6px; }
   .bge-unit { font-size: 11px; color: var(--text-muted); width: 16px; }
   .bge-seg {
     position: relative;

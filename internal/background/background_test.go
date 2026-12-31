@@ -45,3 +45,39 @@ func TestInstallAndDataURL(t *testing.T) {
 }
 
 func writeFile(p string, b []byte) error { return os.WriteFile(p, b, 0o600) }
+
+// A picture embedded in an export file comes back as an installed file on
+// another computer (empty config dir), named after its contents.
+func TestEmbedUnembed(t *testing.T) {
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
+	t.Setenv("APPDATA", t.TempDir())
+	src := t.TempDir() + "/p.png"
+	os.WriteFile(src, []byte("\x89PNG fake"), 0o600)
+	name, err := Install(src)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := Background{Image: name, Blur: 4}
+	b.Embed()
+	if b.ImageData == "" {
+		t.Fatal("not embedded")
+	}
+
+	t.Setenv("XDG_CONFIG_HOME", t.TempDir()) // the other computer
+	t.Setenv("APPDATA", t.TempDir())
+	b.Unembed()
+	if b.ImageData != "" || b.Image == name {
+		t.Fatalf("after Unembed: %+v", b)
+	}
+	if _, err := DataURL(b.Image); err != nil {
+		t.Fatalf("installed picture: %v", err)
+	}
+	again := Background{Image: "x.png", ImageData: "data:image/png;base64,iVBORyBmYWtl"}
+	again.Unembed()
+	if again.Image != b.Image {
+		t.Fatalf("same picture got a new name: %s vs %s", again.Image, b.Image)
+	}
+	if (Background{ImageData: "x"}).Normalize().ImageData != "" {
+		t.Fatal("Normalize keeps ImageData")
+	}
+}

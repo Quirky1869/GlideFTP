@@ -28,7 +28,8 @@ type ImportEntry struct {
 	User        string `json:"user"`
 	Folder      string `json:"folder"`
 	AuthType    string `json:"authType"`
-	Duplicate   bool   `json:"duplicate"`   // same protocol, host, port and user already saved
+	Duplicate   bool   `json:"duplicate"`   // same name, protocol, host, port and user already saved
+	SameAs      string `json:"sameAs"`      // a saved site with the same connection but another name (its name)
 	NoPassword  bool   `json:"noPassword"`  // needs a password the file doesn't carry
 	Unsupported string `json:"unsupported"` // FileZilla: "protocol" | "logon" | "key_ftp", "" = fine
 }
@@ -100,24 +101,39 @@ func (e errKey) Error() string { return string(e) }
 
 // buildImportPreview flags each site against the saved ones.
 func buildImportPreview(format string, list []sites.Site, unsupported []string, saved []sites.Site) ImportPreview {
-	existing := map[string]bool{}
+	// connection key -> names of the saved sites using it
+	existing := map[string][]string{}
 	for _, s := range saved {
-		existing[siteKey(s)] = true
+		existing[siteKey(s)] = append(existing[siteKey(s)], s.Name)
 	}
+	sameName := func(a, b string) bool { return strings.EqualFold(strings.TrimSpace(a), strings.TrimSpace(b)) }
 	p := ImportPreview{Format: format, Entries: make([]ImportEntry, 0, len(list))}
 	for i, s := range list {
 		p.Entries = append(p.Entries, ImportEntry{
-			Index:      i,
-			Name:       s.Name,
-			Protocol:   string(s.Protocol),
-			Host:       s.Host,
-			Port:       s.Port,
-			User:       s.User,
-			Folder:     sites.NormalizeFolder(s.Folder),
-			AuthType:   string(s.AuthType),
-			Duplicate:  existing[siteKey(s)],
+			Index:    i,
+			Name:     s.Name,
+			Protocol: string(s.Protocol),
+			Host:     s.Host,
+			Port:     s.Port,
+			User:     s.User,
+			Folder:   sites.NormalizeFolder(s.Folder),
+			AuthType: string(s.AuthType),
+
 			NoPassword: needsPassword(string(s.AuthType)) && s.Password == "",
 		})
+		// Same connection: a duplicate under the same name, else only the
+		// name differs (importable, with a warning)
+		if names := existing[siteKey(s)]; len(names) > 0 {
+			e := &p.Entries[i]
+			for _, n := range names {
+				if sameName(n, s.Name) {
+					e.Duplicate = true
+				}
+			}
+			if !e.Duplicate {
+				e.SameAs = names[0]
+			}
+		}
 		if i < len(unsupported) {
 			p.Entries[i].Unsupported = unsupported[i]
 		}
@@ -158,6 +174,7 @@ func (a *App) ConfirmImport(indexes []int) (int, error) {
 		password := s.Password
 		s.ID = ""
 		s.Password = ""
+		unembedSiteBackground(&s)
 		created, err := a.siteMgr.Create(s)
 		if err != nil {
 			continue

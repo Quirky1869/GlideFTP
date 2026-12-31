@@ -11,7 +11,8 @@
   import ColorPicker from './ColorPicker.svelte';
   import ThemeSelect from './ThemeSelect.svelte';
   import BgEditor from './BgEditor.svelte';
-  import { bgPreview } from '../stores/background.js';
+  import { bgPreview, activeBgSite, setSiteBgEffects } from '../stores/background.js';
+  import { connectedEffects } from '../utils/background.js';
   import FlashbangConfirm from './FlashbangConfirm.svelte';
   import SoundTrimmer from './SoundTrimmer.svelte';
   import MasterPasswordModal from './MasterPasswordModal.svelte';
@@ -82,10 +83,12 @@
     return Object.keys(DEFAULTS).every(k => typeof DEFAULTS[k] !== 'number' || (f[k] !== '' && Number.isFinite(Number(f[k]))));
   }
 
-  // Backgrounds (v1.8.2 #188): two tabs, home screen / once connected, each
-  // with its own picture and effects. Once changed here, a background is
-  // shown live (even while connected to a site with its own) until the
-  // panel closes.
+  // Backgrounds (v1.8.2 #188): two tabs. Home = the home screen's picture
+  // and effects (shown live, even while connected, until the panel
+  // closes). Connected = the switch + the panels' opacity, and while
+  // connected the effects of the active site's background (each site has
+  // its own; the picture is chosen in the Sites window) - or, for a
+  // connection without a saved site, form.backgroundConnected.
   const BG_TABS = [
     { id: 'home', label: 'bgTabHome' },
     { id: 'connected', label: 'bgTabConnected' },
@@ -103,7 +106,17 @@
     form = { ...form, [key]: b };
     bgTouched = key;
   }
-  $: bgPreview.set(bgTouched ? (form[bgTouched] || {}) : null);
+  $: bgPreview.set(bgTouched === 'background' ? (form.background || {})
+    : bgTouched === 'backgroundConnected' && form.background?.image ? { ...form.backgroundConnected, image: form.background.image }
+    : null);
+  $: connSite = $activeBgSite.site;
+  $: connImage = connSite?.bgMode === 'custom' ? connSite.bg?.image : form.background?.image;
+  $: connFx = connectedEffects(form, connSite);
+  function setConnFx(b) {
+    const { image, ...fx } = b;
+    if (connSite) { bgTouched = null; setSiteBgEffects(connSite.id, fx); }
+    else setBackground('backgroundConnected', { ...fx, image: '' });
+  }
   onDestroy(() => bgPreview.set(null));
   // Typed percentages of the card / panel opacity rows
   let editingPct = {};
@@ -112,6 +125,13 @@
     delete editingPct[key];
     editingPct = editingPct;
     if (!Number.isNaN(v)) form = { ...form, [key]: Math.max(40, Math.min(100, v)) };
+  }
+
+  // The small up / down arrows of those percentages
+  function stepPct(key, d) {
+    delete editingPct[key];
+    editingPct = editingPct;
+    form = { ...form, [key]: Math.max(40, Math.min(100, Number(form[key]) + d)) };
   }
 
   onDestroy(() => {
@@ -782,7 +802,8 @@
               style="--pct: {((form.backgroundCardOpacity - 40) / 60) * 100}%"
               aria-label={$t('backgroundCardOpacity')}
             />
-            <input
+            <span class="bg-alpha-box">
+              <input
               class="bg-alpha-num"
               type="text"
               inputmode="numeric"
@@ -793,6 +814,15 @@
               on:keydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); delete editingPct.backgroundCardOpacity; editingPct = editingPct; e.currentTarget.blur(); } }}
               aria-label={$t('backgroundCardOpacity')}
             />
+              <span class="bg-alpha-steps">
+                <button type="button" tabindex="-1" disabled={form.backgroundCardOpacity >= 100} on:click={() => stepPct('backgroundCardOpacity', 1)} aria-label="+1">
+                  <svg viewBox="0 0 10 6"><path d="M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" tabindex="-1" disabled={form.backgroundCardOpacity <= 40} on:click={() => stepPct('backgroundCardOpacity', -1)} aria-label="-1">
+                  <svg viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </span>
+            </span>
             <span class="bg-alpha-unit">%</span>
           </div>
           </SettingRow>
@@ -813,7 +843,8 @@
               style="--pct: {((form.backgroundPanelOpacity - 40) / 60) * 100}%"
               aria-label={$t('backgroundPanelOpacity')}
             />
-            <input
+            <span class="bg-alpha-box">
+              <input
               class="bg-alpha-num"
               type="text"
               inputmode="numeric"
@@ -824,13 +855,43 @@
               on:keydown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') { e.stopPropagation(); delete editingPct.backgroundPanelOpacity; editingPct = editingPct; e.currentTarget.blur(); } }}
               aria-label={$t('backgroundPanelOpacity')}
             />
+              <span class="bg-alpha-steps">
+                <button type="button" tabindex="-1" disabled={form.backgroundPanelOpacity >= 100} on:click={() => stepPct('backgroundPanelOpacity', 1)} aria-label="+1">
+                  <svg viewBox="0 0 10 6"><path d="M1 5l4-4 4 4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button type="button" tabindex="-1" disabled={form.backgroundPanelOpacity <= 40} on:click={() => stepPct('backgroundPanelOpacity', -1)} aria-label="-1">
+                  <svg viewBox="0 0 10 6"><path d="M1 1l4 4 4-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+              </span>
+            </span>
             <span class="bg-alpha-unit">%</span>
           </div>
           </SettingRow>
           {#if form.backgroundConnectedOn}
-            <div class="bg-editor-wrap">
-              <BgEditor bg={form.backgroundConnected} onChange={(b) => setBackground('backgroundConnected', b)} />
-            </div>
+            {#if !$activeBgSite.conn}
+              <div class="bg-note">
+                <span>{$t('bgConnectFirst')}</span>
+                <HintButton key="bgConnectFirstHint" />
+              </div>
+            {:else if connSite?.bgMode === 'none'}
+              <div class="bg-note">
+                <span>{$t('bgSiteNoneNote').replace('{name}', connSite.name)}</span>
+                <HintButton key="bgSiteImageHint" />
+              </div>
+            {:else if !connImage}
+              <div class="bg-note">
+                <span>{$t('bgNoImageNote')}</span>
+                <HintButton key="bgSiteImageHint" />
+              </div>
+            {:else}
+              <div class="bg-note title">
+                <span>{connSite ? $t('bgEffectsOf').replace('{name}', connSite.name) : $t('bgEffectsAdhoc').replace('{name}', $activeBgSite.conn.host)}</span>
+                <HintButton key={connSite ? 'bgEffectsOfHint' : 'bgEffectsAdhocHint'} />
+              </div>
+              <div class="bg-editor-wrap">
+                <BgEditor bg={{ ...connFx, image: connImage }} showImage={false} onChange={setConnFx} />
+              </div>
+            {/if}
           {/if}
         {/if}
       </div>
@@ -1426,9 +1487,47 @@ h3 {
 /* rows are SettingRow components (their own CSS); the card only drops the first separator */
 .card > :global(.setting-row:first-child) { border-top: none; }
 .bg-editor-wrap { padding: 2px 16px 6px; border-top: 1px solid var(--border); }
+.bg-note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.bg-note.title { color: var(--text-primary); font-weight: 600; }
 .bg-alpha { display: flex; align-items: center; gap: 8px; }
+.bg-alpha-box { position: relative; display: inline-flex; }
+.bg-alpha-steps {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  right: 1px;
+  width: 18px;
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--border);
+}
+.bg-alpha-steps button {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.bg-alpha-steps button:first-child { border-radius: 0 3px 0 0; border-bottom: 1px solid var(--border); }
+.bg-alpha-steps button:last-child { border-radius: 0 0 3px 0; }
+.bg-alpha-steps button:hover:not(:disabled) { color: var(--text-primary); background: var(--bg-hover); }
+.bg-alpha-steps button:disabled { opacity: 0.35; cursor: default; }
+.bg-alpha-steps svg { width: 9px; height: 6px; }
 .bg-alpha-num {
-  width: 42px;
+  padding-right: 22px !important;
+  width: 52px;
   text-align: right;
   background: var(--bg-input);
   border: 1px solid var(--border);

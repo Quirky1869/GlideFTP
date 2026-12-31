@@ -25,7 +25,7 @@
     shown = u ? bg : null;
   }
 
-  $: fit = bgFit(shown?.fit);
+  $: fit = bgFit(shown?.fit, shown?.tile);
   $: pad = shown ? shown.blur * 2 : 0; // blurred edges stay off screen
 
   $: panelAlpha = $settings?.backgroundPanelOpacity ?? 85;

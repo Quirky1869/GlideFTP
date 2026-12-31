@@ -13,7 +13,8 @@
   import ImportSummaryModal from './ImportSummaryModal.svelte';
   import BgEditor from './BgEditor.svelte';
   import { setBgSites, bgPreview } from '../stores/background.js';
-  import { BG_DEFAULT } from '../utils/background.js';
+  import { connectedEffects } from '../utils/background.js';
+  import HintButton from './HintButton.svelte';
   import { buildSiteRows, parentFolder, folderName, inFolder, siteIdsIn } from '../utils/siteTree.js';
 
   export let onClose = () => {};
@@ -587,16 +588,20 @@
     }
   }
 
-  // Site background (v1.8.2 #188): "" = the Settings' one, "none", "custom".
-  // Edited here, it is shown live behind the window until the form closes.
+  // Site background (v1.8.2 #188): "" = the home screen's picture, "none",
+  // "custom" = its own picture, chosen here. Its effects are set in
+  // Settings > Background > Connected while connected to it (form.bg keeps
+  // them, always complete: a missing opacity would be saved as 0). A picture
+  // chosen here is shown live behind the window until the form closes.
   let siteBgTouched = false;
+  const fullBg = (bg, image) => ({ ...connectedEffects($settings, { bg }), image });
   function onBgMode() {
-    if (form.bgMode === 'custom' && !form.bg) form = { ...form, bg: { ...BG_DEFAULT } };
+    if (form.bgMode === 'custom') form = { ...form, bg: fullBg(form.bg, form.bg?.image || '') };
   }
   function setSiteBg(b) {
-    form = { ...form, bg: b };
+    form = { ...form, bg: fullBg(form.bg, b.image) };
     siteBgTouched = true;
-    bgPreview.set(b);
+    bgPreview.set(b.image ? form.bg : null);
   }
   function endBgPreview() {
     if (!siteBgTouched) return;
@@ -928,7 +933,7 @@
     try {
       const count = await ConfirmImport(indexes);
       await loadSites();
-      if (count > 0) notify(`${count} ${$t('importedCount')}`);
+      if (count > 0) notify(count === 1 ? $t('importedOne') : $t('importedMany').replace('{n}', count));
     } catch (e) {
       notify(importError(e), 'error');
     }
@@ -1241,17 +1246,22 @@
 
             <!-- Background while connected to this site (v1.8.2 #188) -->
             <div class="form-row">
-              <label>{$t('siteBg')}</label>
-              <select bind:value={form.bgMode} on:change={onBgMode}>
+              <span class="label-with-hint">
+                <label for="site-bg-mode">{$t('siteBg')}</label>
+                <HintButton key="siteBgHint" />
+              </span>
+              <select id="site-bg-mode" bind:value={form.bgMode} on:change={onBgMode}>
                 <option value="">{$t('siteBgDefault')}</option>
                 <option value="none">{$t('siteBgNone')}</option>
                 <option value="custom">{$t('siteBgCustom')}</option>
               </select>
-              <p class="field-hint">{$t('siteBgHint')}</p>
+              {#if !$settings?.backgroundConnectedOn && form.bgMode !== 'none'}
+                <p class="field-hint">{$t('siteBgOffNote')}</p>
+              {/if}
             </div>
             {#if form.bgMode === 'custom'}
               <div class="site-bg" transition:jellyRise|local={{ enabled: $animationsOn, duration: 420, ratio: 0.15, max: 6 }}>
-                <BgEditor bg={form.bg} onChange={setSiteBg} />
+                <BgEditor bg={form.bg} showEffects={false} onChange={setSiteBg} />
               </div>
             {/if}
 
@@ -1381,6 +1391,7 @@
             {#if exportSelectMode}
               <p>{$t('exportSelectTitle')}</p>
               {#if folders.length}<p class="export-folder-note">{$t('exportKeepsFolders')}</p>{/if}
+              {#if sites.some(s => s.bgMode === 'custom' || s.bg)}<p class="export-folder-note">{$t('exportKeepsBackgrounds')}</p>{/if}
               <div class="export-select-actions">
                 <button class="btn-primary" disabled={exportSelectedIds.size === 0} on:click={confirmExportSelect}>{$t('exportValidate')}</button>
                 <button class="btn-secondary" on:click={cancelExportSelect}>{$t('cancel')}</button>
@@ -1999,6 +2010,8 @@
 .form-row { display: flex; flex-direction: column; gap: 4px; }
 
 .form-row-2 { display: flex; gap: 10px; }
+.label-with-hint { display: flex; align-items: center; gap: 6px; }
+.label-with-hint label { margin: 0; }
 .site-bg {
   border: 1px solid var(--border);
   border-radius: 8px;

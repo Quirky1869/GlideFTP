@@ -11,9 +11,9 @@ import (
 )
 
 func TestImportPreviewFlags(t *testing.T) {
-	saved := []sites.Site{{Protocol: "ftp", Host: "Example.com", Port: 21, User: "bob"}}
+	saved := []sites.Site{{Name: "Dup", Protocol: "ftp", Host: "Example.com", Port: 21, User: "bob"}}
 	list := []sites.Site{
-		{Name: "dup", Protocol: "ftp", Host: "example.com ", Port: 21, User: "bob", AuthType: "normal", Password: "x"},
+		{Name: "dup ", Protocol: "ftp", Host: "example.com ", Port: 21, User: "bob", AuthType: "normal", Password: "x"},
 		{Name: "nopass", Protocol: "ftp", Host: "b.com", Port: 21, AuthType: "normal"},
 		{Name: "key", Protocol: "sftp", Host: "c.com", Port: 22, AuthType: "key", Folder: " Work / A "},
 		{Name: "anon", Protocol: "ftp", Host: "d.com", Port: 21, AuthType: "anonymous"},
@@ -28,6 +28,14 @@ func TestImportPreviewFlags(t *testing.T) {
 		if e.Duplicate != w.dup || e.NoPassword != w.nopass {
 			t.Errorf("%s: duplicate=%v noPassword=%v", e.Name, e.Duplicate, e.NoPassword)
 		}
+	}
+	if p.Entries[0].SameAs != "" {
+		t.Errorf("exact duplicate has sameAs %q", p.Entries[0].SameAs)
+	}
+	// Same connection under another name: importable, sameAs = the saved name
+	q := buildImportPreview("glideftp", []sites.Site{{Name: "Dup (copie)", Protocol: "ftp", Host: "example.com", Port: 21, User: "bob"}}, nil, saved)
+	if q.Entries[0].Duplicate || q.Entries[0].SameAs != "Dup" {
+		t.Errorf("renamed copy: duplicate=%v sameAs=%q", q.Entries[0].Duplicate, q.Entries[0].SameAs)
 	}
 	if p.Entries[2].Folder != "Work/A" {
 		t.Errorf("folder = %q", p.Entries[2].Folder)

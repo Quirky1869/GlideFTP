@@ -7,6 +7,7 @@ package background
 
 import (
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
@@ -28,11 +29,15 @@ type Background struct {
 	SmokeColor string `json:"smokeColor"` // "#rrggbb" or "accent"
 	SmokeStyle string `json:"smokeStyle"` // flat | gradient (top to bottom) | vignette (edges)
 	Fit        string `json:"fit"`        // cover | contain | center | tile
+	Tile       int    `json:"tile"`       // tile mode: width of one tile, 40-1200 px
+	// The picture itself as a data: URI, only inside export files (sites or
+	// settings): set by Embed, turned back into an installed file by Unembed.
+	ImageData string `json:"imageData,omitempty"`
 }
 
 // Default effects for a new picture: shown as is, no veil.
 func Default() Background {
-	return Background{Opacity: 100, Brightness: 100, Contrast: 100, Saturation: 100, SmokeColor: "#000000", SmokeStyle: "flat", Fit: "cover"}
+	return Background{Opacity: 100, Brightness: 100, Contrast: 100, Saturation: 100, SmokeColor: "#000000", SmokeStyle: "flat", Fit: "cover", Tile: 240}
 }
 
 func clamp(v, lo, hi, def int) int {
@@ -72,6 +77,8 @@ func (b Background) Normalize() Background {
 	default:
 		b.Fit = d.Fit
 	}
+	b.Tile = clamp(b.Tile, 40, 1200, d.Tile)
+	b.ImageData = ""
 	return b
 }
 
@@ -189,4 +196,80 @@ func Cleanup(keep map[string]bool) {
 			os.Remove(filepath.Join(dir, e.Name()))
 		}
 	}
+}
+
+// InstallDataURL installs a picture carried by an export file (a data: URI)
+// and returns its file name. Named after its contents, so importing the same
+// picture again (or one already there) reuses the file.
+func InstallDataURL(u string) (string, error) {
+	rest, ok := strings.CutPrefix(u, "data:")
+	if !ok {
+		return "", ErrUnsupported
+	}
+	mime, payload, ok := strings.Cut(rest, ";base64,")
+	if !ok {
+		return "", ErrUnsupported
+	}
+	ext := ""
+	for e, m := range mimes {
+		if m == mime && (ext == "" || e == ".jpg") {
+			ext = e
+		}
+	}
+	if ext == "" {
+		return "", ErrUnsupported
+	}
+	if base64.StdEncoding.DecodedLen(len(payload)) > MaxBytes+3 {
+		return "", ErrTooBig
+	}
+	data, err := base64.StdEncoding.DecodeString(payload)
+	if err != nil {
+		return "", ErrUnsupported
+	}
+	if len(data) > MaxBytes {
+		return "", ErrTooBig
+	}
+	dir, err := Dir()
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return "", err
+	}
+	sum := sha256.Sum256(data)
+	name := hex.EncodeToString(sum[:12]) + ext
+	p := filepath.Join(dir, name)
+	if _, err := os.Stat(p); err == nil {
+		return name, nil
+	}
+	tmp := p + ".tmp"
+	if err := os.WriteFile(tmp, data, 0o600); err != nil {
+		os.Remove(tmp)
+		return "", err
+	}
+	return name, os.Rename(tmp, p)
+}
+
+// Embed puts the picture into ImageData for an export file (nothing when
+// there is no picture or its file is gone).
+func (b *Background) Embed() {
+	b.ImageData = ""
+	if b.Image == "" {
+		return
+	}
+	if u, err := DataURL(b.Image); err == nil {
+		b.ImageData = u
+	}
+}
+
+// Unembed installs the picture of an imported file and points Image at it.
+// If it cannot be installed, the name read from the file is kept (the
+// picture may already be on this computer).
+func (b *Background) Unembed() {
+	if b.ImageData != "" {
+		if name, err := InstallDataURL(b.ImageData); err == nil {
+			b.Image = name
+		}
+	}
+	b.ImageData = ""
 }

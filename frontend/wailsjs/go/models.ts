@@ -11,6 +11,8 @@ export namespace background {
 	    smokeColor: string;
 	    smokeStyle: string;
 	    fit: string;
+	    tile: number;
+	    imageData?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Background(source);
@@ -28,6 +30,8 @@ export namespace background {
 	        this.smokeColor = source["smokeColor"];
 	        this.smokeStyle = source["smokeStyle"];
 	        this.fit = source["fit"];
+	        this.tile = source["tile"];
+	        this.imageData = source["imageData"];
 	    }
 	}
 
@@ -270,6 +274,7 @@ export namespace main {
 	    folder: string;
 	    authType: string;
 	    duplicate: boolean;
+	    sameAs: string;
 	    noPassword: boolean;
 	    unsupported: string;
 	
@@ -288,6 +293,7 @@ export namespace main {
 	        this.folder = source["folder"];
 	        this.authType = source["authType"];
 	        this.duplicate = source["duplicate"];
+	        this.sameAs = source["sameAs"];
 	        this.noPassword = source["noPassword"];
 	        this.unsupported = source["unsupported"];
 	    }

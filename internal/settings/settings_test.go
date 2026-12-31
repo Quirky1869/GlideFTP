@@ -19,7 +19,7 @@ func TestLoadMigratesBackgroundScope(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !s.BackgroundConnectedOn || s.BackgroundConnected.Image != "a.png" || s.BackgroundConnected.Opacity != 70 || s.BackgroundConnected.Blur != 3 {
+	if !s.BackgroundConnectedOn || s.BackgroundConnected.Image != "" || s.BackgroundConnected.Opacity != 70 || s.BackgroundConnected.Blur != 3 {
 		t.Fatalf("connected background = %+v on=%v", s.BackgroundConnected, s.BackgroundConnectedOn)
 	}
 	if s.BackgroundScope != "" {

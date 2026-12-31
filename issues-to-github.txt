@@ -2310,8 +2310,9 @@ Changed in v1.8.2.
 
 The file is read first (app_import.go PreviewImport(path, passphrase)):
 plain JSON or .gfe (passphrase asked before, as before), each site flagged
-"already saved" (same protocol, host, port and user, host case and spaces
-ignored) and "no password" (normal sites without one: a plain export never
+"already saved" (same name, protocol, host, port and user, host case and
+spaces ignored), "same connection" (sameAs = the saved site's name: same
+details under another name, e.g. "QNAS (copie)") and "no password" (normal sites without one: a plain export never
 carries them; key files, anonymous, ask password and interactive are not
 flagged). The parsed sites, passwords included, stay in Go between the two
 calls, so passwords never reach the frontend; ConfirmImport(indexes)
@@ -2323,7 +2324,9 @@ ImportSummaryModal.svelte: format label (GlideFTP (JSON) / Encrypted
 GlideFTP (.gfe)), a summary line ("5 sites found · 1 already saved · 2
 without password"), "Select all", the sites grouped by folder
 (utils/siteTree.js), a folder's check box = all its sites (partial state),
-sites already saved unchecked and greyed, tags with an explanation on
+sites already saved unchecked and greyed, same connection under another
+name importable but unchecked, with an orange tag and the line "Same
+connection as "QNAS": only the name differs", tags with an explanation on
 hover, "Import N sites" button following the selection. The file dialog
 filter is now "Sites GlideFTP (*.json, *.gfe)".
 
@@ -2424,35 +2427,79 @@ Changed in v1.8.2.
 internal/background: Background {image, opacity, blur, brightness,
 contrast, saturation, smoke, smokeColor ("#rrggbb" or "accent"),
 smokeStyle (flat / gradient / vignette), fit (cover / contain / center /
-tile)}, Normalize (ranges, defaults), Install (picture copied to
+tile), tile (width of one tile in the mosaic placement, 40-1200 px,
+default 240: the picture at its own size only gave 2-3 copies)},
+Normalize (ranges, defaults), Install (picture copied to
 <config>/GlideFTP/backgrounds/<random>.<ext>, jpg/png/webp/gif/bmp/avif,
 25 MB max), DataURL, Cleanup (pictures nobody uses, at startup only).
 Tests: internal/background/background_test.go. Bindings app_background.go
-(ChooseBackground, GetBackgroundImage). Settings: two backgrounds, each
-with its own picture and effects: background (home screen) with
+(ChooseBackground, GetBackgroundImage, SetSiteBackgroundEffects).
+Settings: background (home screen picture and effects) with
 backgroundCardOpacity (40-100, default 100: the connection card lets it
-show through), and backgroundConnected shown once connected when
-backgroundConnectedOn, with backgroundPanelOpacity (40-100, default 85).
-An older file with backgroundScope "both" gets the connected one turned on
-as a copy of the home one (test: internal/settings/settings_test.go).
-Sites: bgMode ("" = the Settings' connected one, "none", "custom") + bg.
-ConnInfo now carries the siteId of a connection opened from a saved site;
-an ad-hoc connection uses the site of the same account when exactly one
-matches.
-Frontend: utils/background.js (CSS filter, fit, smoke veil,
-resolveBackground), stores/background.js (active background, picture
-cache, bgPreview while editing), BackgroundLayer.svelte (fixed layer
-behind the app: theme colour, picture with its effects, smoke; crossfade
-when switching tabs with the animations setting), BgEditor.svelte (picture
-choose / change / remove with a thumbnail, one slider + a value typed by
-hand per effect, smoke colour and shape, placement, reset the effects).
-Settings > Background: two tabs, Home (connection card opacity + the
-editor) and Connected (on / off, panel opacity + the editor); the
-background being edited is previewed live. Site form: "Background" (the Settings one / none / custom +
-the editor, previewed live). Once connected with a background the panels
-(top bar, tabs, files, queue, banners) let it show through
-(--bg-panel-alpha on color-mix copies of the theme surfaces), the home
-screen's connection card too (--bg-card-alpha), menus and windows stay
-solid (style.css).
+show through); backgroundConnectedOn (a background once connected, off =
+none at all) with backgroundPanelOpacity (40-100, default 85);
+backgroundConnected = the effects (no picture) of a connection without a
+saved site. An older file with backgroundScope "both" gets the switch on
+and the home effects copied (test: internal/settings/settings_test.go).
+Sites: bgMode ("" = the home screen picture, "none", "custom" = its own
+picture chosen in the site form) + bg = the site's own effects, kept in
+every mode, picture only in "custom" (Manager.SetBackgroundEffects keeps
+the picture; test: internal/sites/background_test.go). A site without
+effects yet uses the home ones. ConnInfo now carries the siteId of a
+connection opened from a saved site; an ad-hoc connection uses the site
+of the same account when exactly one matches.
+Frontend: utils/background.js (CSS filter, fit with the tile width, smoke
+veil, activeSiteOf, connectedEffects, resolveBackground),
+stores/background.js (active background, active site, picture cache,
+bgPreview while editing, setSiteBgEffects: shown at once, saved 300 ms
+later), BackgroundLayer.svelte (fixed layer behind the app: theme colour,
+picture with its effects, smoke; crossfade when switching tabs with the
+animations setting), BgEditor.svelte (picture choose / change / remove
+with a thumbnail, one slider + a value typed by hand per effect, smoke
+colour and shape, placement, tile size in mosaic, reset the effects;
+small up / down arrows (+1 / -1, greyed at the limits) inside each value
+field, also on the card and panel opacity rows;
+showImage / showEffects to show only one part).
+Settings > Background: two tabs. Home = connection card opacity + picture
+and effects, previewed live. Connected = the switch and the panel
+opacity; while connected, the effects of the active tab's site (each site
+its own, set and seen live), else a note "connect to a site to set the
+effects of its background"; notes for a site set to none or without a
+picture; "?" on each. Site form: "Background" (the home screen one /
+none / custom, with only the picture chooser) with a "?"
+explaining where the effects are set, and a note while the switch is off.
+HintButton.svelte now also works outside the Settings (its own tooltip
+moved to <body>). Once connected with a background the panels (top bar,
+tabs, files, queue, banners) let it show through (--bg-panel-alpha on
+color-mix copies of the theme surfaces), the home screen's connection
+card too (--bg-card-alpha), menus and windows stay solid (style.css).
+Export / import: the picture travels inside the export file as a data:
+URI (Background.imageData, only in export files, cleared by Normalize;
+Embed / Unembed / InstallDataURL, an imported picture is named after its
+contents so the same one is never copied twice). Sites export (plain and
+.gfe): each site keeps its mode and effects, plus its picture when
+"custom" (embedSiteBackgrounds copies bg first, the saved sites are never
+touched); the import summary installs it (unembedSiteBackground). Settings
+export: the home picture and effects, the connection card opacity, the
+Connected switch, panel opacity and unsaved-connection effects. Files
+stay readable by older versions (they ignore imageData). Note in the
+export selection, sentence in the section "?". Tests:
+internal/background (TestEmbedUnembed), app_background_test.go.
 
 ---
+
+#189
+Title: [Bug] "1 sites imported" after importing a single site
+Labels: bug, ui, i18n, sites
+Version fixed: v1.8.2
+Description:
+After importing sites, the confirmation said "1 sites imported" (French
+"1 sites importés"): the message was the number followed by one plural
+text, whatever the count.
+
+Solution (closing comment):
+Fixed in v1.8.2.
+
+The i18n key importedCount is replaced by importedOne ("1 site imported" /
+"1 site importé") and importedMany ("{n} sites imported" / "{n} sites
+importés"); SiteManager.svelte picks one from the count.

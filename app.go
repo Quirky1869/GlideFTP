@@ -211,7 +211,10 @@ func (a *App) ExportSettings() error {
 	if err != nil || path == "" {
 		return err
 	}
-	data, err := json.MarshalIndent(a.appSettings, "", "  ")
+	// The home screen picture travels inside the file (v1.8.2 #188)
+	exported := *a.appSettings
+	exported.Background.Embed()
+	data, err := json.MarshalIndent(&exported, "", "  ")
 	if err != nil {
 		return err
 	}
@@ -242,6 +245,8 @@ func (a *App) ImportSettings() (*settings.Settings, error) {
 	}
 	// An imported file never brings the first steps window back (#182)
 	s.OnboardingDone = true
+	s.Background.Unembed() // its home screen picture, if it carries one (#188)
+	s.BackgroundConnected.ImageData = ""
 	if err := s.Save(); err != nil {
 		return nil, err
 	}
@@ -338,6 +343,7 @@ func (a *App) ExportSitesPlain() error {
 	for i := range allSites {
 		allSites[i].Password = ""
 	}
+	embedSiteBackgrounds(allSites)
 	data, err := json.MarshalIndent(allSites, "", "  ")
 	if err != nil {
 		return err
@@ -370,6 +376,7 @@ func (a *App) ExportSitesEncrypted(passphrase string) error {
 			allSites[i].Password = pwd
 		}
 	}
+	embedSiteBackgrounds(allSites)
 	plaintext, err := json.MarshalIndent(allSites, "", "  ")
 	if err != nil {
 		return err
@@ -398,6 +405,7 @@ func (a *App) ExportSitesPlainSelected(ids []string) error {
 	for i := range selected {
 		selected[i].Password = ""
 	}
+	embedSiteBackgrounds(selected)
 	data, err := json.MarshalIndent(selected, "", "  ")
 	if err != nil {
 		return err
@@ -431,6 +439,7 @@ func (a *App) ExportSitesEncryptedSelected(passphrase string, ids []string) erro
 			selected[i].Password = pwd
 		}
 	}
+	embedSiteBackgrounds(selected)
 	plaintext, err := json.MarshalIndent(selected, "", "  ")
 	if err != nil {
 		return err
@@ -521,6 +530,7 @@ func (a *App) DoImportSites(path, passphrase string) (int, error) {
 		password := s.Password
 		s.ID = ""
 		s.Password = ""
+		unembedSiteBackground(&s)
 		created, err := a.siteMgr.Create(s)
 		if err != nil {
 			continue

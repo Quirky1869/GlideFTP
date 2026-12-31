@@ -42,8 +42,10 @@ type Site struct {
 	RemoteDir  string         `json:"remoteDir"`
 	Note       string         `json:"note"`
 	Folder     string         `json:"folder,omitempty"` // "Work/Clients", "" = no folder (folders.go)
-	// Background while connected to this site (v1.8.2 #188): "" = the one
-	// of the Settings (when shown while connected), "none", "custom" = Bg.
+	// Background while connected to this site (v1.8.2 #188): "" = the home
+	// screen's picture, "none", "custom" = its own picture (Bg.Image). Bg
+	// keeps the site's effects in every mode (set in Settings while
+	// connected to it), its Image only in "custom".
 	BgMode string                 `json:"bgMode,omitempty"`
 	Bg     *background.Background `json:"bg,omitempty"`
 }
@@ -194,7 +196,8 @@ func (m *Manager) GetByID(id string) (Site, bool) {
 }
 
 // normalizeBg keeps a site's background valid (v1.8.2 #188): unknown mode =
-// the Settings' one, "custom" without a picture keeps its effects.
+// the home screen's picture; the effects are kept in every mode, the
+// picture only in "custom".
 func normalizeBg(s *Site) {
 	switch s.BgMode {
 	case "", "none", "custom":
@@ -205,7 +208,26 @@ func normalizeBg(s *Site) {
 		b := s.Bg.Normalize()
 		s.Bg = &b
 	}
-	if s.BgMode != "custom" {
-		s.Bg = nil
+	if s.BgMode != "custom" && s.Bg != nil {
+		s.Bg.Image = ""
 	}
+}
+
+// SetBackgroundEffects changes the effects of a site's background and keeps
+// its picture (v1.8.2 #188, Settings > Background > Connected).
+func (m *Manager) SetBackgroundEffects(id string, bg background.Background) error {
+	for i := range m.sites {
+		if m.sites[i].ID != id {
+			continue
+		}
+		if m.sites[i].Bg != nil {
+			bg.Image = m.sites[i].Bg.Image
+		} else {
+			bg.Image = ""
+		}
+		m.sites[i].Bg = &bg
+		normalizeBg(&m.sites[i])
+		return m.save()
+	}
+	return nil
 }

@@ -93,10 +93,11 @@ type Settings struct {
 	PreviewSpaceMode string `json:"previewSpaceMode"`
 	// Window background pictures (v1.8.2 #188), each with its own effects:
 	// Background = home screen (the connection card lets it show through at
-	// BackgroundCardOpacity 40-100 %); BackgroundConnected = once connected
-	// (shown when BackgroundConnectedOn, for the sites set to "the Settings
-	// one" - a saved site can have its own, see sites.Site), the panels let
-	// it show through at BackgroundPanelOpacity 40-100 %.
+	// BackgroundCardOpacity 40-100 %). Once connected (only when
+	// BackgroundConnectedOn) a saved site shows the home picture or its own,
+	// with its own effects (see sites.Site); BackgroundConnected = the
+	// effects (no picture) of a connection without a saved site. The panels
+	// let it show through at BackgroundPanelOpacity 40-100 %.
 	// BackgroundScope ("home" / "both") is the first form of the switch: only
 	// read to migrate an older file.
 	Background             background.Background `json:"background"`
@@ -212,15 +213,14 @@ func Load() (*Settings, error) {
 	}
 	s.Background = s.Background.Normalize()
 	s.BackgroundConnected = s.BackgroundConnected.Normalize()
-	// First form (one picture, "both" = also once connected): the connected
-	// background starts as a copy of the home one.
+	// First form (one picture, "both" = also once connected): the effects
+	// once connected start as a copy of the home ones.
 	if s.BackgroundScope == "both" {
 		s.BackgroundConnectedOn = true
-		if s.BackgroundConnected.Image == "" {
-			s.BackgroundConnected = s.Background
-		}
+		s.BackgroundConnected = s.Background
 	}
 	s.BackgroundScope = ""
+	s.BackgroundConnected.Image = "" // effects only: the picture is the home one
 	if s.BackgroundCardOpacity < 40 || s.BackgroundCardOpacity > 100 {
 		s.BackgroundCardOpacity = Default().BackgroundCardOpacity
 	}

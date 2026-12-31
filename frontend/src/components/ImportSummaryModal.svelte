@@ -1,8 +1,10 @@
 <script>
   // Site import summary (v1.8.2 #184): what the chosen file holds, before
   // anything is created. One line per site, grouped by folder, checked by
-  // default except the sites already saved (same protocol, host, port and
-  // user: greyed, never imported twice). Tags: "already saved", "no
+  // default except the sites already saved (same name, protocol, host, port
+  // and user: greyed, never imported twice) and the ones whose connection is
+  // already saved under another name (sameAs: importable but unchecked, with
+  // a small warning that only the name differs). Tags: "already saved", "no
   // password" (normal sites of a plain export: the password is typed later),
   // "not supported" (FileZilla XML, #185: a protocol or login GlideFTP lacks).
   // A folder's check box = all the sites inside it. Passwords stay in Go.
@@ -26,7 +28,7 @@
 
   let selected = new Set();
   let ready = false;
-  $: if (!ready && items) { selected = new Set(selectable.map(e => e.index)); ready = true; }
+  $: if (!ready && items) { selected = new Set(selectable.filter(e => !e.sameAs).map(e => e.index)); ready = true; }
 
   const inside = (folder) => selectable.filter(e => e.folder === folder || e.folder.startsWith(folder + '/'));
   function folderState(folder, sel) {
@@ -52,11 +54,13 @@
   }
 
   $: dupCount = items.filter(e => e.duplicate).length;
+  $: sameCount = items.filter(e => e.sameAs && !blocked(e)).length;
   $: noPassCount = items.filter(e => e.noPassword && !blocked(e)).length;
   $: unsupCount = items.filter(e => e.unsupported && !e.duplicate).length;
   $: summary = [
     (items.length === 1 ? $t('imFoundOne') : $t('imFoundMany').replace('{n}', items.length)),
     dupCount ? (dupCount === 1 ? $t('imDupOne') : $t('imDupMany').replace('{n}', dupCount)) : '',
+    sameCount ? (sameCount === 1 ? $t('imSameOne') : $t('imSameMany').replace('{n}', sameCount)) : '',
     noPassCount ? (noPassCount === 1 ? $t('imNoPassOne') : $t('imNoPassMany').replace('{n}', noPassCount)) : '',
     unsupCount ? (unsupCount === 1 ? $t('imUnsupOne') : $t('imUnsupMany').replace('{n}', unsupCount)) : '',
   ].filter(Boolean).join(' · ');
@@ -113,9 +117,14 @@
             <span class="im-site">
               <span class="im-name">{e.name || e.host}</span>
               <span class="im-host">{e.user ? e.user + '@' : ''}{e.host}:{e.port}</span>
+              {#if e.sameAs && !blocked(e)}
+                <span class="im-same">{$t('imSameNote').replace('{name}', e.sameAs)}</span>
+              {/if}
             </span>
             {#if e.duplicate}
               <span class="im-tag" title={$t('imDupHint')}>{$t('imTagDup')}</span>
+            {:else if e.sameAs && !e.unsupported}
+              <span class="im-tag warn" title={$t('imSameHint').replace('{name}', e.sameAs)}>{$t('imTagSame')}</span>
             {:else if e.unsupported}
               <span class="im-tag" title={$t('imUnsup_' + e.unsupported)}>{$t('imTagUnsup')}</span>
             {:else if e.noPassword}
@@ -243,6 +252,7 @@
     flex-shrink: 0;
   }
   .im-tag.warn { color: #e0a030; border-color: currentColor; }
+  .im-same { font-size: 11px; color: #e0a030; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .im-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
   .im-cancel, .im-ok { border-radius: 6px; font-size: 13px; padding: 7px 14px; cursor: pointer; }
   .im-cancel { background: var(--bg-button); border: 1px solid var(--border); color: var(--text-secondary); }

@@ -442,6 +442,10 @@ export function SetOpenedFileAutoUpload(arg1, arg2) {
   return window['go']['main']['App']['SetOpenedFileAutoUpload'](arg1, arg2);
 }
 
+export function SetSiteBackgroundEffects(arg1, arg2) {
+  return window['go']['main']['App']['SetSiteBackgroundEffects'](arg1, arg2);
+}
+
 export function ShutdownComputer() {
   return window['go']['main']['App']['ShutdownComputer']();
 }

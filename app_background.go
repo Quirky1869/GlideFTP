@@ -5,6 +5,7 @@ package main
 
 import (
 	"GlideFTP/internal/background"
+	"GlideFTP/internal/sites"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
@@ -48,7 +49,6 @@ func (a *App) cleanupBackgrounds() {
 	keep := map[string]bool{}
 	if a.appSettings != nil {
 		keep[a.appSettings.Background.Image] = true
-		keep[a.appSettings.BackgroundConnected.Image] = true
 	}
 	for _, s := range a.siteMgr.GetAll() {
 		if s.Bg != nil && s.Bg.Image != "" {
@@ -56,4 +56,36 @@ func (a *App) cleanupBackgrounds() {
 		}
 	}
 	background.Cleanup(keep)
+}
+
+// SetSiteBackgroundEffects saves the effects of a site's background, its
+// picture kept (Settings > Background > Connected, while connected to it).
+func (a *App) SetSiteBackgroundEffects(siteID string, bg background.Background) error {
+	return a.siteMgr.SetBackgroundEffects(siteID, bg.Normalize())
+}
+
+// embedSiteBackgrounds puts each exported site's own picture into its file
+// (v1.8.2 #188); its effects are already in bg. Copies bg first: the sites
+// handed by GetAll share it with the manager.
+func embedSiteBackgrounds(list []sites.Site) {
+	for i := range list {
+		if list[i].Bg == nil {
+			continue
+		}
+		b := *list[i].Bg
+		if list[i].BgMode == "custom" {
+			b.Embed()
+		}
+		list[i].Bg = &b
+	}
+}
+
+// unembedSiteBackground installs the picture an imported site carries.
+func unembedSiteBackground(s *sites.Site) {
+	if s.Bg == nil {
+		return
+	}
+	b := *s.Bg
+	b.Unembed()
+	s.Bg = &b
 }
